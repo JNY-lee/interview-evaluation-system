@@ -1,0 +1,47 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --primary-orange: #f97316;
+  --primary-orange-light: #fb923c;
+  --cold-bg: #f1f5f9;
+  --cold-sidebar: #1e293b;
+  --cold-text: #334155;
+  --border-cold: #e2e8f0;
+}
+
+html, body, #app {
+  height: 100%;
+  font-family: "Microsoft YaHei", -apple-system, sans-serif;
+  background-color: var(--cold-bg);
+  color: var(--cold-text);
+}
+
+/* Element Plus 主题适配：橙色主色 + 冷调 */
+:root {
+  --el-color-primary: #f97316;
+  --el-color-primary-light-3: #fb923c;
+  --el-color-primary-light-5: #fdba74;
+  --el-color-primary-light-7: #fed7aa;
+  --el-color-primary-light-9: #fff7ed;
+  --el-color-border: #e2e8f0;
+}
+
+.page-container {
+  padding: 24px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-cold);
+}
