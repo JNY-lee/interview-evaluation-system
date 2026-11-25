@@ -67,6 +67,14 @@ public class JwtUtil {
     }
 
     /**
+     * 从 JWT 中取出角色：1 教师/管理员，2 学生
+     */
+    public Integer extractRole(String token) {
+        Object role = extractAllClaims(token).get("role");
+        return role == null ? null : ((Number) role).intValue();
+    }
+
+    /**
      * 判断是否已过期
      */
     private Boolean isTokenExpired(String token) {
