@@ -1,16 +1,16 @@
 <template>
   <div class="login-wrap">
     <div class="login-card">
-      <h2 class="title">用户管理系统</h2>
+      <h2 class="title">智能模拟面试评测系统</h2>
       <el-form :model="loginForm" label-width="80px">
         <el-form-item label="账号">
-          <el-input v-model="loginForm.username" placeholder="admin" @keyup.enter="handleLogin" />
+          <el-input v-model="loginForm.username" placeholder="student01 / teacher01" @keyup.enter="handleLogin" />
         </el-form-item>
         <el-form-item label="密码">
           <el-input
             v-model="loginForm.password"
             type="password"
-            placeholder="admin"
+            placeholder="123456"
             show-password
             @keyup.enter="handleLogin"
           />
@@ -19,7 +19,7 @@
           <el-button type="primary" class="login-btn" :loading="loading" @click="handleLogin">登录</el-button>
         </el-form-item>
       </el-form>
-      <p class="tip">测试账号：admin / admin</p>
+      <p class="tip">教师：teacher01 / 123456　学生：student01 / 123456</p>
     </div>
   </div>
 </template>
@@ -44,12 +44,9 @@ const handleLogin = async () => {
   }
   loading.value = true
   try {
-    // 后端 POST /api/users/login 返回纯文本 JWT，不是 JSON。
-    // transformResponse 保证 axios 原样返回字符串。
-    const token = await request.post('/users/login', loginForm.value, {
-      transformResponse: [data => data]
-    })
-    userStore.setToken(token)
+    // api.md #1：POST /auth/login → { code:200, message:'ok', data:{token,userId,username,realName,role} }
+    const res = await request.post('/auth/login', loginForm.value)
+    userStore.setUser(res.data)
     ElMessage.success('登录成功')
     router.push('/home')
   } catch (e) {

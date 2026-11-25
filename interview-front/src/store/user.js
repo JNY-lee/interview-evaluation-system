@@ -1,49 +1,42 @@
 import { defineStore } from 'pinia'
 
-// 后端登录只返回 JWT 字符串，token 里的 payload 含 sub(用户名) 和 role
-function parseJwt(token) {
-  try {
-    const part = token.split('.')[1]
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
-    const json = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map(c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))
-        .join('')
-    )
-    return JSON.parse(json)
-  } catch (e) {
-    return {}
-  }
-}
-
 export const useUserStore = defineStore('user', {
   state: () => ({
     token: localStorage.getItem('token') || '',
+    userId: Number(localStorage.getItem('userId')) || 0,
     role: Number(localStorage.getItem('role')) || 0,
-    username: localStorage.getItem('username') || ''
+    username: localStorage.getItem('username') || '',
+    realName: localStorage.getItem('realName') || '',
+    className: localStorage.getItem('className') || ''
   }),
   getters: {
-    isAdmin: state => state.role === 1,
-    isUser: state => state.role === 2
+    isTeacher: state => state.role === 1,
+    isStudent: state => state.role === 2
   },
   actions: {
-    setToken(token) {
-      this.token = token
-      const payload = parseJwt(token)
-      this.username = payload.sub || ''
-      this.role = Number(payload.role) || 2
-      localStorage.setItem('token', token)
-      localStorage.setItem('username', this.username)
+    // api.md #1 登录返回：{ token, userId, username, realName, role }
+    setUser(info = {}) {
+      this.token = info.token || ''
+      this.userId = info.userId || 0
+      this.role = info.role || 0
+      this.username = info.username || ''
+      this.realName = info.realName || ''
+      this.className = info.className || ''
+      localStorage.setItem('token', this.token)
+      localStorage.setItem('userId', String(this.userId))
       localStorage.setItem('role', String(this.role))
+      localStorage.setItem('username', this.username)
+      localStorage.setItem('realName', this.realName)
+      if (this.className) localStorage.setItem('className', this.className)
     },
     logout() {
       this.token = ''
+      this.userId = 0
       this.role = 0
       this.username = ''
-      localStorage.removeItem('token')
-      localStorage.removeItem('username')
-      localStorage.removeItem('role')
+      this.realName = ''
+      this.className = ''
+      localStorage.clear()
     }
   }
 })

@@ -3,7 +3,7 @@
     <el-aside width="220px" class="sidebar">
       <div class="logo">
         <span class="logo-dot"></span>
-        <span class="logo-text">用户管理系统</span>
+        <span class="logo-text">智能面试评测</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -17,10 +17,30 @@
           <el-icon><HomeFilled /></el-icon>
           <span>首页</span>
         </el-menu-item>
-        <el-menu-item v-if="userStore.isAdmin" index="/users">
-          <el-icon><User /></el-icon>
-          <span>用户管理</span>
-        </el-menu-item>
+
+        
+        <template v-if="userStore.isTeacher">
+          <el-menu-item index="/question-bank">
+            <el-icon><Collection /></el-icon>
+            <span>题库管理</span>
+          </el-menu-item>
+          <el-menu-item index="/class-report">
+            <el-icon><DataAnalysis /></el-icon>
+            <span>班级统计</span>
+          </el-menu-item>
+        </template>
+
+        
+        <template v-if="userStore.isStudent">
+          <el-menu-item index="/interview">
+            <el-icon><Microphone /></el-icon>
+            <span>开始面试</span>
+          </el-menu-item>
+          <el-menu-item index="/history">
+            <el-icon><Document /></el-icon>
+            <span>我的记录</span>
+          </el-menu-item>
+        </template>
       </el-menu>
     </el-aside>
 
@@ -28,10 +48,10 @@
       <el-header class="top-bar">
         <div class="page-crumb">{{ route.meta.title || '首页' }}</div>
         <div class="user-info">
-          <el-tag :type="userStore.isAdmin ? 'warning' : 'primary'" effect="plain">
-            {{ userStore.isAdmin ? '管理员' : '普通用户' }}
+          <el-tag :type="userStore.isTeacher ? 'warning' : 'primary'" effect="plain">
+            {{ userStore.isTeacher ? '教师' : '学生' }}
           </el-tag>
-          <span class="user-name">{{ userStore.username }}</span>
+          <span class="user-name">{{ userStore.realName || userStore.username }}</span>
           <el-button text @click="handleLogout">
             <el-icon><SwitchButton /></el-icon>
             退出登录
@@ -50,7 +70,9 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessage } from 'element-plus'
-import { HomeFilled, User, SwitchButton } from '@element-plus/icons-vue'
+import {
+  HomeFilled, Collection, DataAnalysis, Microphone, Document, SwitchButton
+} from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()

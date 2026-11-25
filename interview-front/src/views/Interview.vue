@@ -2,28 +2,29 @@
 <div class="interview-page">
   <h2>模拟面试</h2>
   <el-select v-model="selectedDirection" placeholder="选择岗位方向">
-    <el-option v-for="d in dirList" :key="d.id" :label="d.name" :value="d.id"/>
+    <el-option v-for="d in dirList" :key="d.id" :label="d.name" :value="d.id" />
   </el-select>
   <el-button type="primary" style="margin-left:10px;background:#e67722;border-color:#e67722" @click="startInterview" :disabled="!selectedDirection">开始面试</el-button>
 
   <div v-if="curQuestion" class="q-block">
-    <h3>题目{{ curQuestion.sequenceNo }}：{{curQuestion.content}}</h3>
+    <h3>题目{{ curQuestion.sequenceNo }}：{{ curQuestion.content }}</h3>
 
     <div v-if="followUp" class="follow-block">
-      <el-alert title="追问：{{ followUp.content }}" type="warning" :closable="false"></el-alert>
+      <el-alert :title="'追问：' + (followUp.content || '')" type="warning" :closable="false" />
     </div>
 
-    <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答"></el-input>
-    <el-button style="margin-top:10px" type="primary" @click="submitAnswer">提交答案</el-button>
+    <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答" />
+    <el-button style="margin-top:10px" type="primary" :loading="submitting" @click="submitAnswer">提交答案</el-button>
     <el-button style="margin-top:10px;margin-left:10px" @click="finishInterview">结束面试</el-button>
   </div>
 </div>
 </template>
 
 <script setup>
-import {ref,onMounted} from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
+
 const router = useRouter()
 
 const dirList = ref([])
@@ -32,74 +33,76 @@ const sessionId = ref(null)
 const curQuestion = ref(null)
 const answerText = ref('')
 const followUp = ref(null)
+const submitting = ref(false)
 
-// P0修复：answerMap改为ref，不再用reactive
-const answerMap = ref({})
+let questionStartTime = 0   // 当前题开始作答时间戳
 
-const loadDir = async ()=>{
-  const res = await request.get('/directions')
-  dirList.value = res.data
+const loadDir = async () => {
+  try {
+    const res = await request.get('/directions')
+    dirList.value = res.data || []
+  } catch (e) { /* 拦截器已提示 */ }
 }
 
-// 1. POST /interviews/start 开启会话
-const startInterview = async ()=>{
-  const res = await request.post('/interviews/start',{directionId:selectedDirection.value,roundNo:1})
-  sessionId.value = res.data.sessionId
-  curQuestion.value = res.data.firstQuestion
-  answerMap.value = {}
-  answerText.value = ''
-  followUp.value = null
+// api.md #11 POST /interviews/start
+const startInterview = async () => {
+  try {
+    const res = await request.post('/interviews/start', {
+      directionId: selectedDirection.value,
+      roundNo: 1
+    })
+    sessionId.value = res.data.sessionId
+    curQuestion.value = res.data.firstQuestion
+    answerText.value = ''
+    followUp.value = null
+    questionStartTime = Date.now()
+  } catch (e) { /* 拦截器已提示 */ }
 }
 
-// 2.提交作答 POST /interviews/{sessionId}/answer
-const submitAnswer = async ()=>{
-  if(!answerText.value.trim()) return
-  // 保存当前题答案
-  answerMap.value[curQuestion.value.id] = answerText.value
+// api.md #13 answer + #12 next
+const submitAnswer = async () => {
+  if (!answerText.value.trim() || submitting.value) return
+  submitting.value = true
+  try {
+    const answerSeconds = Math.max(1, Math.round((Date.now() - questionStartTime) / 1000))
 
-  const resAnswer = await request.post(`/interviews/${sessionId.value}/answer`,{
-    questionId: curQuestion.value.id,
-    sequenceNo: curQuestion.value.sequenceNo,
-    answerText: answerText.value,
-    answerSeconds: 120
-  })
-  //拿到追问
-  followUp.value = resAnswer.data.followUp || null
+    const resAnswer = await request.post(`/interviews/${sessionId.value}/answer`, {
+      questionId: curQuestion.value.id,
+      sequenceNo: curQuestion.value.sequenceNo,
+      answerText: answerText.value,
+      answerSeconds
+    })
+    followUp.value = resAnswer.data?.followUp || null
 
-  //请求下一题 GET /interviews/{sessionId}/next?currentSeq=xxx
-  const resNext = await request.get(`/interviews/${sessionId.value}/next`,{
-    params:{ currentSeq: curQuestion.value.sequenceNo }
-  })
+    const resNext = await request.get(`/interviews/${sessionId.value}/next`, {
+      params: { currentSeq: curQuestion.value.sequenceNo }
+    })
 
-  if(resNext.data.isLast){
-    //最后一题直接结束
-    await finishInterview()
-  }else{
-    curQuestion.value = resNext.data.question
-    //回填历史答案
-    answerText.value = answerMap.value[curQuestion.value.id] || ''
+    if (resNext.data?.isLast) {
+      await finishInterview()
+    } else {
+      curQuestion.value = resNext.data.question
+      answerText.value = ''
+      questionStartTime = Date.now()
+    }
+  } catch (e) { /* 拦截器已提示 */ } finally {
+    submitting.value = false
   }
 }
 
-//3.结束面试 POST /interviews/{sessionId}/finish，跳转报告
-const finishInterview = async ()=>{
-  const res = await request.post(`/interviews/${sessionId.value}/finish`,{abort:false})
-  router.push({name:'report',params:{sessionId:res.data.sessionId}})
+// api.md #14 POST /interviews/{sid}/finish
+const finishInterview = async () => {
+  try {
+    const res = await request.post(`/interviews/${sessionId.value}/finish`, { abort: false })
+    router.push({ name: 'Report', params: { sessionId: res.data.sessionId } })
+  } catch (e) { /* 拦截器已提示 */ }
 }
 
-onMounted(()=>loadDir())
+onMounted(loadDir)
 </script>
+
 <style scoped>
-.interview-page {
-  padding:20px;
-}
-.q-block {
-  margin-top:20px;
-  padding:20px;
-  background:#fff;
-  border-radius:8px;
-}
-.follow-block{
-  margin:12px 0;
-}
+.interview-page { padding: 20px; }
+.q-block { margin-top: 20px; padding: 20px; background: #fff; border-radius: 8px; }
+.follow-block { margin: 12px 0; }
 </style>

@@ -20,10 +20,34 @@ const routes = [
         meta: { title: '首页' }
       },
       {
-        path: 'users',
-        name: 'UserList',
-        component: () => import('@/views/UserList.vue'),
-        meta: { title: '用户管理', role: 1 }
+        path: 'question-bank',
+        name: 'QuestionBank',
+        component: () => import('@/views/QuestionBank.vue'),
+        meta: { title: '题库管理', role: 1 }
+      },
+      {
+        path: 'class-report',
+        name: 'ClassReport',
+        component: () => import('@/views/ClassReport.vue'),
+        meta: { title: '班级统计', role: 1 }
+      },
+      {
+        path: 'interview',
+        name: 'Interview',
+        component: () => import('@/views/Interview.vue'),
+        meta: { title: '开始面试', role: 2 }
+      },
+      {
+        path: 'history',
+        name: 'History',
+        component: () => import('@/views/History.vue'),
+        meta: { title: '我的记录', role: 2 }
+      },
+      {
+        path: 'report/:sessionId',
+        name: 'Report',
+        component: () => import('@/views/Report.vue'),
+        meta: { title: '评测报告' }
       }
     ]
   },
@@ -35,6 +59,7 @@ const router = createRouter({
   routes
 })
 
+// 全局路由守卫：登录校验 + 角色校验
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('token')
   const role = Number(localStorage.getItem('role'))

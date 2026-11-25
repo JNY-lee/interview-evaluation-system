@@ -6,7 +6,7 @@ const service = axios.create({
   timeout: 10000
 })
 
-// 请求拦截器：带上 Authorization: Bearer token
+// 请求拦截器：统一携带 Authorization: Bearer <token>
 service.interceptors.request.use(
   config => {
     const token = localStorage.getItem('token')
@@ -18,25 +18,37 @@ service.interceptors.request.use(
   err => Promise.reject(err)
 )
 
-// 响应拦截器：
-// 后端返回的是裸数据（字符串 / 对象 / Page），没有 {code,message,data} 包装，
-// 因此这里直接返回 res.data，不能检查 data.code。
+// 清除登录态（业务 401 / HTTP 401 共用）
+function clearLoginState() {
+  ;['token', 'userId', 'username', 'realName', 'role', 'className']
+    .forEach(key => localStorage.removeItem(key))
+}
+
+// 响应拦截器：严格按 docs/api.md 的 { code, message, data } 契约
 service.interceptors.response.use(
-  res => res.data,
+  res => {
+    const body = res.data
+    if (body && typeof body === 'object' && 'code' in body) {
+      if (body.code !== 200) {
+        ElMessage.error(body.message || '请求失败')
+        if (body.code === 401) {
+          clearLoginState()
+          location.href = '/#/login'
+        }
+        return Promise.reject(new Error(body.message || '请求失败'))
+      }
+    }
+    // 返回整个包装体，页面统一用 res.data 取业务数据
+    return body
+  },
   err => {
     if (err.response && err.response.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('username')
-      localStorage.removeItem('role')
+      clearLoginState()
       location.href = '/#/login'
       ElMessage.warning('登录已失效，请重新登录')
     } else {
       const data = err.response?.data
-      // 后端错误消息多为纯文本（如 "User already exists"）
-      const msg = typeof data === 'string'
-        ? data
-        : (data?.message || err.message || '网络请求异常')
-      ElMessage.error(msg)
+      ElMessage.error(data?.message || err.message || '网络请求异常')
     }
     return Promise.reject(err)
   }
