@@ -34,7 +34,8 @@ public class AuthService {
             throw new IllegalArgumentException("用户名或密码错误");
         }
         String token = jwtUtil.generateToken(user);
-        return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(), user.getRole());
+        return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(),
+                user.getRole(), user.getClassName());
     }
 
     /**

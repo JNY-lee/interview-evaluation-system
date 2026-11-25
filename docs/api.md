@@ -37,7 +37,7 @@
 | 项 | 内容 |
 |---|---|
 | 入参 | `{"username":"student01","password":"123456"}` |
-| 返回 | `{"token":"xxx","userId":3,"username":"student01","realName":"林小舟","role":2}` |
+| 返回 | `{"token":"xxx","userId":3,"username":"student01","realName":"林小舟","role":2,"className":"26演示软件1班"}` |
 | 错误 | 401 用户名或密码错误 |
 
 ### 2. GET /api/auth/me

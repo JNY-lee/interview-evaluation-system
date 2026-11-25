@@ -3,6 +3,7 @@ package com.demo.usermanagebackend.controller;
 import com.demo.usermanagebackend.common.PageResult;
 import com.demo.usermanagebackend.common.Result;
 import com.demo.usermanagebackend.dto.QuestionVO;
+import com.demo.usermanagebackend.model.Question;
 import com.demo.usermanagebackend.service.QuestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -10,18 +11,23 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 题库接口，对应 docs/api.md 第 5 条（本期先做分页查询）
+ * 题库接口，对应 docs/api.md 第 5~9 条
  */
 @RestController
 @RequestMapping("/api/questions")
-@Tag(name = "题库管理", description = "面试题分页查询")
+@Tag(name = "题库管理", description = "面试题增删改查")
 public class QuestionController {
 
     @Autowired
@@ -33,7 +39,7 @@ public class QuestionController {
      */
     @Operation(summary = "题库分页查询", description = "支持按方向、难度、题干关键词筛选，仅教师可访问")
     @GetMapping("/page")
-    public ResponseEntity<Result<PageResult<QuestionVO>>> page(
+    public ResponseEntity<?> page(
             @Parameter(description = "岗位方向 id，可不传") @RequestParam(required = false) Long directionId,
             @Parameter(description = "难度 1易/2中/3难，可不传") @RequestParam(required = false) Integer difficulty,
             @Parameter(description = "题干关键词，可不传") @RequestParam(required = false) String keyword,
@@ -41,11 +47,9 @@ public class QuestionController {
             @Parameter(description = "每页条数") @RequestParam(defaultValue = "10") long pageSize,
             @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
 
-        if (currentRole == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
-        }
-        if (currentRole != 1) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Result.error(403, "仅教师可访问题库管理"));
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
         }
         if (pageNum < 1) {
             pageNum = 1;
@@ -53,6 +57,101 @@ public class QuestionController {
         if (pageSize < 1 || pageSize > 100) {
             pageSize = 10;
         }
-        return ResponseEntity.ok(Result.ok(questionService.page(directionId, difficulty, keyword, pageNum, pageSize)));
+        PageResult<QuestionVO> data = questionService.page(directionId, difficulty, keyword, pageNum, pageSize);
+        return ResponseEntity.ok(Result.ok(data));
+    }
+
+    /**
+     * GET /api/questions/{id} —— 详情，含参考答案与评分要点（教师）
+     */
+    @Operation(summary = "题目详情", description = "返回题干、参考答案与评分要点，供编辑回填")
+    @GetMapping("/{id}")
+    public ResponseEntity<?> detail(@PathVariable Long id,
+                                    @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
+        }
+        Question question = questionService.detail(id);
+        if (question == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Result.error(404, "题目不存在"));
+        }
+        return ResponseEntity.ok(Result.ok(question));
+    }
+
+    /**
+     * POST /api/questions —— 新增（教师），成功返回 201
+     */
+    @Operation(summary = "新增题目", description = "仅教师可操作，成功返回 201")
+    @PostMapping
+    public ResponseEntity<?> create(@RequestBody Question question,
+                                    @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
+        }
+        String error = validate(question);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Result.error(400, error));
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(Result.ok(questionService.create(question)));
+    }
+
+    /**
+     * PUT /api/questions/{id} —— 修改（教师）
+     */
+    @Operation(summary = "修改题目", description = "仅教师可操作，返回更新后的题目")
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Question question,
+                                    @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
+        }
+        String error = validate(question);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Result.error(400, error));
+        }
+        if (questionService.detail(id) == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Result.error(404, "题目不存在"));
+        }
+        return ResponseEntity.ok(Result.ok(questionService.update(id, question)));
+    }
+
+    /**
+     * DELETE /api/questions/{id}（教师）
+     */
+    @Operation(summary = "删除题目", description = "仅教师可操作")
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable Long id,
+                                    @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
+        }
+        if (!questionService.remove(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Result.error(404, "题目不存在"));
+        }
+        return ResponseEntity.ok(Result.ok());
+    }
+
+    private ResponseEntity<?> checkTeacher(Integer currentRole) {
+        if (currentRole == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
+        }
+        if (currentRole != 1) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Result.error(403, "仅教师可访问题库管理"));
+        }
+        return null;
+    }
+
+    private String validate(Question question) {
+        if (question.getDirectionId() == null) {
+            return "岗位方向不能为空";
+        }
+        if (question.getContent() == null || question.getContent().isBlank()) {
+            return "题干不能为空";
+        }
+        return null;
     }
 }
