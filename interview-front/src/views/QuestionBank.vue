@@ -1,127 +1,158 @@
 <template>
-  <div class="page-container">
-    <div class="page-title">题库管理</div>
-
+  <div class="page">
+    <h2>题库管理</h2>
     <div class="filter-bar">
-      <el-select v-model="filter.directionId" placeholder="选择岗位方向" clearable style="width: 200px">
-        <el-option v-for="d in directionList" :key="d.id" :label="d.name" :value="d.id" />
+      <el-select v-model="filter.directionId" placeholder="选择岗位方向" clearable @change="loadList">
+        <el-option v-for="item in directionList" :key="item.id" :label="item.name" :value="item.id"></el-option>
       </el-select>
-      <el-select v-model="filter.difficulty" placeholder="难度" clearable style="width: 140px">
-        <el-option label="易" :value="1" />
-        <el-option label="中" :value="2" />
-        <el-option label="难" :value="3" />
+      <el-select v-model="filter.difficulty" placeholder="难度筛选" clearable @change="loadList">
+        <el-option label="简单" :value="1"/>
+        <el-option label="中等" :value="2"/>
+        <el-option label="困难" :value="3"/>
       </el-select>
-      <el-input v-model="filter.keyword" placeholder="搜索题干关键词" clearable style="width: 240px" />
-      <el-button type="primary" :icon="Search" @click="loadList">查询</el-button>
-      <el-button type="success" :icon="Plus" @click="openDialog()">新增题目</el-button>
+      <el-button type="primary" style="margin-left:10px;background:#e67722;border-color:#e67722" @click="openEditModal()">新增题目</el-button>
     </div>
 
-    <el-table :data="tableData" border stripe style="margin-top: 20px">
-      <el-table-column prop="id" label="编号" width="70" />
-      <el-table-column prop="directionName" label="岗位方向" width="130" />
-      <el-table-column prop="category" label="分类" width="90" />
-      <el-table-column label="难度" width="80">
-        <template #default="{ row }">
-          <el-tag :type="row.difficulty === 1 ? 'success' : row.difficulty === 2 ? 'warning' : 'danger'">
-            {{ ['', '易', '中', '难'][row.difficulty] }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="content" label="题干" min-width="260" show-overflow-tooltip />
-      <el-table-column prop="referenceAnswer" label="参考答案" min-width="260" show-overflow-tooltip />
-      <el-table-column prop="scorePoints" label="评分要点" width="180" show-overflow-tooltip />
-      <el-table-column label="操作" width="160" fixed="right">
-        <template #default="{ row }">
-          <el-button text type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-popconfirm title="确认删除该题目？" @confirm="handleDelete(row)">
-            <template #reference>
-              <el-button text type="danger">删除</el-button>
-            </template>
-          </el-popconfirm>
+    <el-table :data="tableData" border style="margin-top:15px">
+      <el-table-column prop="id" label="ID" width="80"/>
+      <el-table-column prop="category" label="分类"/>
+      <el-table-column prop="difficulty" label="难度"/>
+      <el-table-column prop="content" label="题干"/>
+      <el-table-column label="操作" width="180">
+        <template #default="scope">
+          <el-button size="small" @click="openEditModal(scope.row)">编辑</el-button>
+          <el-button size="small" type="danger" @click="handleDel(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="editing.id ? '编辑题目' : '新增题目'" width="720px">
-      <el-form :model="editing" label-width="100px">
+    <el-pagination
+      :total="pageTotal"
+      v-model:current-page="filter.pageNum"
+      v-model:page-size="filter.pageSize"
+      @change="loadList"
+      style="margin-top:12px"
+    ></el-pagination>
+
+    <!--编辑弹窗，简化占位-->
+    <el-dialog v-model="dialogVisible" title="题目编辑">
+      <el-form :model="editForm">
         <el-form-item label="岗位方向">
-          <el-select v-model="editing.directionId" style="width: 100%">
-            <el-option v-for="d in directionList" :key="d.id" :label="d.name" :value="d.id" />
+          <el-select v-model="editForm.directionId">
+            <el-option v-for="d in directionList" :key="d.id" :label="d.name" :value="d.id"/>
           </el-select>
         </el-form-item>
-        <el-form-item label="题目分类">
-          <el-input v-model="editing.category" placeholder="如 基础/进阶/场景" />
+        <el-form-item label="分类">
+          <el-input v-model="editForm.category"></el-input>
         </el-form-item>
         <el-form-item label="难度">
-          <el-radio-group v-model="editing.difficulty">
-            <el-radio :value="1">易</el-radio>
-            <el-radio :value="2">中</el-radio>
-            <el-radio :value="3">难</el-radio>
-          </el-radio-group>
+          <el-input-number v-model="editForm.difficulty" :min="1" :max="3"></el-input-number>
         </el-form-item>
         <el-form-item label="题干">
-          <el-input v-model="editing.content" type="textarea" :rows="3" />
+          <el-input v-model="editForm.content" type="textarea"></el-input>
         </el-form-item>
         <el-form-item label="参考答案">
-          <el-input v-model="editing.referenceAnswer" type="textarea" :rows="4" />
+          <el-input v-model="editForm.referenceAnswer" type="textarea"></el-input>
         </el-form-item>
-        <el-form-item label="评分要点">
-          <el-input v-model="editing.scorePoints" placeholder="关键词逗号分隔" />
+        <el-form-item label="评分要点(逗号分隔)">
+          <el-input v-model="editForm.scorePoints"></el-input>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSave">保存</el-button>
+        <el-button @click="dialogVisible=false">取消</el-button>
+        <el-button type="primary" @click="submitEdit">保存</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
-import { Search, Plus } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import {ref,onMounted} from 'vue'
 import request from '@/utils/request'
 
-const filter = reactive({ directionId: null, difficulty: null, keyword: '' })
-const tableData = ref([])
 const directionList = ref([])
+const tableData = ref([])
+const pageTotal = ref(0)
 const dialogVisible = ref(false)
-const editing = ref({})
 
-const loadDirection = async () => {
-  const res = await request.get('/direction/list')
-  directionList.value = res || []
+const filter = ref({
+  directionId:null,
+  difficulty:null,
+  keyword:'',
+  pageNum:1,
+  pageSize:10
+})
+
+const editForm = ref({
+  id:null,
+  directionId:null,
+  category:'',
+  difficulty:2,
+  content:'',
+  referenceAnswer:'',
+  scorePoints:''
+})
+
+const loadDirection = async ()=>{
+  const res = await request.get('/directions')
+  directionList.value = res.data
 }
 
-const loadList = async () => {
-  const res = await request.get('/question/list', { params: filter })
-  tableData.value = res || []
+// api.md：GET /questions/page
+const loadList = async ()=>{
+  const params = { ...filter.value }
+  if(params.directionId === null) delete params.directionId
+  if(params.difficulty === null) delete params.difficulty
+  const res = await request.get('/questions/page',{ params })
+  tableData.value = res.data.records
+  pageTotal.value = res.data.total
 }
 
-const openDialog = (row) => {
-  editing.value = row ? { ...row } : {
-    directionId: null, category: '', difficulty: 2, content: '', referenceAnswer: '', scorePoints: ''
-  }
+const openEditModal = (row=null)=>{
   dialogVisible.value = true
+  if(row){
+    editForm.value = {...row}
+  }else{
+    editForm.value = {
+      id:null,
+      directionId:null,
+      category:'',
+      difficulty:2,
+      content:'',
+      referenceAnswer:'',
+      scorePoints:''
+    }
+  }
 }
 
-const handleSave = async () => {
-  await request.post('/question/save', editing.value)
-  ElMessage.success('保存成功')
+//新增POST /questions；修改PUT /questions/{id}
+const submitEdit = async ()=>{
+  if(editForm.value.id){
+    await request.put(`/questions/${editForm.value.id}`, editForm.value)
+  }else{
+    await request.post('/questions', editForm.value)
+  }
   dialogVisible.value = false
   loadList()
 }
 
-const handleDelete = async (row) => {
-  await request.delete(`/question/${row.id}`)
-  ElMessage.success('删除成功')
+//DELETE /questions/{id}
+const handleDel = async (id)=>{
+  await request.delete(`/questions/${id}`)
   loadList()
 }
 
-onMounted(() => {
+onMounted(()=>{
   loadDirection()
   loadList()
 })
 </script>
+<style scoped>
+.page {
+  padding:20px;
+}
+.filter-bar{
+  display:flex;
+  align-items:center;
+}
+</style>
