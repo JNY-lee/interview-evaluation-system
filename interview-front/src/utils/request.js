@@ -1,0 +1,57 @@
+import axios from 'axios'
+import { ElMessage } from 'element-plus'
+
+const service = axios.create({
+  baseURL: '/api',
+  timeout: 10000
+})
+
+// 请求拦截器：统一携带 Authorization: Bearer <token>
+service.interceptors.request.use(
+  config => {
+    const token = localStorage.getItem('token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  err => Promise.reject(err)
+)
+
+// 清除登录态（业务 401 / HTTP 401 共用）
+function clearLoginState() {
+  ;['token', 'userId', 'username', 'realName', 'role', 'className']
+    .forEach(key => localStorage.removeItem(key))
+}
+
+// 响应拦截器：严格按 docs/api.md 的 { code, message, data } 契约
+service.interceptors.response.use(
+  res => {
+    const body = res.data
+    if (body && typeof body === 'object' && 'code' in body) {
+      if (body.code !== 200) {
+        ElMessage.error(body.message || '请求失败')
+        if (body.code === 401) {
+          clearLoginState()
+          location.href = '/#/login'
+        }
+        return Promise.reject(new Error(body.message || '请求失败'))
+      }
+    }
+    // 返回整个包装体，页面统一用 res.data 取业务数据
+    return body
+  },
+  err => {
+    if (err.response && err.response.status === 401) {
+      clearLoginState()
+      location.href = '/#/login'
+      ElMessage.warning('登录已失效，请重新登录')
+    } else {
+      const data = err.response?.data
+      ElMessage.error(data?.message || err.message || '网络请求异常')
+    }
+    return Promise.reject(err)
+  }
+)
+
+export default service
