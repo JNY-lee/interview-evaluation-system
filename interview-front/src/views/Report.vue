@@ -49,8 +49,8 @@
     <el-card class="block">
       <h3>关键问题</h3>
       <div v-if="(report.keyIssues || []).length">
-        <div v-for="(k, idx) in report.keyIssues" :key="idx" class="issue-item">
-          <strong>第 {{ idx + 1 }} 题（题号 {{ k.questionId }}）</strong>
+        <div v-for="k in report.keyIssues" :key="k.questionId" class="issue-item">
+          <strong>题号 {{ k.questionId }}</strong>
           <span>{{ k.issue }}</span>
           <span class="issue-score">本题得分：{{ k.score }}</span>
         </div>

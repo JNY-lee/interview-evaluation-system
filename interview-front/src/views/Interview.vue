@@ -12,7 +12,6 @@
   >开始面试</el-button>
 
   <div v-if="curQuestion" class="q-block">
-    
     <div class="progress-line">
       <el-progress :percentage="progressPercent" :stroke-width="10" style="flex:1" />
       <span class="remain">剩余 {{ remainCount }} 题</span>
@@ -26,7 +25,6 @@
 
     <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答" />
 
-    
     <div class="word-count">{{ answerText.length }} 字</div>
 
     <el-button style="margin-top:10px" type="primary" :loading="submitting" :disabled="generating" @click="submitAnswer">
@@ -119,6 +117,7 @@ const submitAnswer = async () => {
       curQuestion.value = resNext.data.question
       answerText.value = ''
       questionStartTime = Date.now()
+      followUp.value = null   // 清空上一题的追问，避免串到下一题
     }
   } catch (e) { /* 拦截器已提示 */ } finally {
     submitting.value = false
