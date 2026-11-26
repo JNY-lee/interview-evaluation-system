@@ -155,7 +155,8 @@ INSERT INTO sys_user (username, password, real_name, role, class_name) VALUES
 INSERT INTO job_direction (name, description, round_count) VALUES
 ('Java 后端开发', '面向初级 Java 后端岗位，考察基础、框架与工程能力', 2),
 ('前端开发', '面向初级前端岗位，考察基础、框架与性能优化', 2),
-('软件测试', '面向初级测试岗位，考察用例设计、缺陷管理与自动化', 2);
+('软件测试', '面向初级测试岗位，考察用例设计、缺陷管理与自动化', 2),
+('大数据开发', '数据采集、清洗与分析，考察大数据基础与工程能力', 2);
 
 -- Java 后端（direction_id = 1）
 INSERT INTO question (direction_id, category, difficulty, content, reference_answer, score_points) VALUES
