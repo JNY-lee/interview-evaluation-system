@@ -2,12 +2,10 @@
 <div class="report-page">
   <h2>面试评测报告</h2>
 
-  
   <div v-if="loading" class="state-box" v-loading="loading" element-loading-text="报告加载中…">
     <p class="state-text">报告加载中…</p>
   </div>
 
-  
   <div v-else-if="errorType === 'notScored'" class="state-box">
     <el-result icon="warning" title="本场面试尚未评分，请先完成面试">
       <template #extra>
@@ -16,7 +14,6 @@
     </el-result>
   </div>
 
-  
   <div v-else-if="errorType === 'failed'" class="state-box">
     <el-result icon="error" title="报告加载失败，请稍后重试">
       <template #extra>
@@ -25,9 +22,7 @@
     </el-result>
   </div>
 
-  
   <div v-else-if="report">
-    
     <el-card class="block">
       <div class="score-line">
         <span class="score-label">综合得分</span>
@@ -36,13 +31,11 @@
       <p class="summary">{{ report.summary }}</p>
     </el-card>
 
-    
     <el-card class="block">
       <h3>五项能力雷达图</h3>
       <div ref="radarRef" class="radar"></div>
     </el-card>
 
-    
     <el-card class="block">
       <h3>五项明细</h3>
       <el-table :data="report.items || []" border>
@@ -53,20 +46,18 @@
       </el-table>
     </el-card>
 
-    
     <el-card class="block">
       <h3>关键问题</h3>
       <div v-if="(report.keyIssues || []).length">
         <div v-for="(k, idx) in report.keyIssues" :key="idx" class="issue-item">
-          <strong>题目 {{ k.content || ('#' + k.questionId) }}</strong>
+          <strong>第 {{ idx + 1 }} 题（题号 {{ k.questionId }}）</strong>
           <span>{{ k.issue }}</span>
-          <span class="issue-score">该题得分：{{ k.score }}</span>
+          <span class="issue-score">本题得分：{{ k.score }}</span>
         </div>
       </div>
       <p v-else class="empty-hint">本场没有明显薄弱题</p>
     </el-card>
 
-    
     <el-card class="block">
       <h3>改进建议</h3>
       <ol class="suggest-list">
@@ -109,12 +100,16 @@ const loadReport = async () => {
     // request.js 请求拦截器已自动带 Authorization: Bearer <token>
     const res = await request.get(`/interviews/${route.params.sessionId}/report`)
     report.value = res.data || {}
-    await nextTick()
-    renderChart()
   } catch (e) {
     errorType.value = isNotFound(e) ? 'notScored' : 'failed'
   } finally {
     loading.value = false
+  }
+
+  // 关键：loading 关闭后雷达图 div 才挂载，等 DOM 更新完成再初始化
+  await nextTick()
+  if (report.value && (report.value.items || []).length) {
+    renderChart()
   }
 }
 
@@ -135,7 +130,7 @@ const renderChart = () => {
     legend: { data: ['评测得分'], bottom: 0 },
     radar: {
       indicator,
-      name: { color: '#334155' },
+      axisName: { color: '#334155' },
       splitArea: { areaStyle: { color: ['#fff', '#f8fafc'] } }
     },
     series: [{
