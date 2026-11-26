@@ -1,14 +1,18 @@
 package com.demo.usermanagebackend.controller;
 
+import com.demo.usermanagebackend.common.PageResult;
 import com.demo.usermanagebackend.common.Result;
 import com.demo.usermanagebackend.dto.AnswerRequest;
 import com.demo.usermanagebackend.dto.AnswerVO;
 import com.demo.usermanagebackend.dto.FinishVO;
+import com.demo.usermanagebackend.dto.HistoryVO;
 import com.demo.usermanagebackend.dto.NextVO;
+import com.demo.usermanagebackend.dto.ReportVO;
 import com.demo.usermanagebackend.dto.StartRequest;
 import com.demo.usermanagebackend.dto.StartVO;
 import com.demo.usermanagebackend.model.User;
 import com.demo.usermanagebackend.service.AuthService;
+import com.demo.usermanagebackend.service.EvaluationService;
 import com.demo.usermanagebackend.service.InterviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,6 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 /**
  * 面试流程接口，对应 docs/api.md 第 11~14 条
  */
@@ -35,6 +41,9 @@ public class InterviewController {
 
     @Autowired
     private InterviewService interviewService;
+
+    @Autowired
+    private EvaluationService evaluationService;
 
     @Autowired
     private AuthService authService;
@@ -92,7 +101,7 @@ public class InterviewController {
     /**
      * POST /api/interviews/{sessionId}/finish
      */
-    @Operation(summary = "结束面试", description = "会话置为已结束；评分与报告在后续接口中生成")
+    @Operation(summary = "结束面试", description = "自动完成五维评分并写入评测结果，返回总分与报告 id")
     @PostMapping("/{sessionId}/finish")
     public ResponseEntity<Result<FinishVO>> finish(
             @PathVariable Long sessionId,
@@ -103,6 +112,60 @@ public class InterviewController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
         }
         return ResponseEntity.ok(Result.ok(interviewService.finish(userId, sessionId)));
+    }
+
+    /**
+     * GET /api/interviews/{sessionId}/report
+     */
+    @Operation(summary = "获取评测报告", description = "返回总分、五项指标、改进建议与关键问题；本人或教师可见")
+    @GetMapping("/{sessionId}/report")
+    public ResponseEntity<Result<ReportVO>> report(
+            @PathVariable Long sessionId,
+            @RequestAttribute(value = "currentUsername", required = false) String currentUsername,
+            @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+
+        Long userId = currentUserId(currentUsername);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
+        }
+        return ResponseEntity.ok(Result.ok(evaluationService.report(userId, currentRole, sessionId)));
+    }
+
+    /**
+     * GET /api/interviews/history?pageNum=1&pageSize=10
+     */
+    @Operation(summary = "历史记录", description = "学生只查自己；教师可传 userId 查指定学生，不传则查全部")
+    @GetMapping("/history")
+    public ResponseEntity<Result<PageResult<HistoryVO>>> history(
+            @Parameter(description = "页码，从 1 开始") @RequestParam(defaultValue = "1") int pageNum,
+            @Parameter(description = "每页条数") @RequestParam(defaultValue = "10") int pageSize,
+            @Parameter(description = "教师可按学生 id 过滤") @RequestParam(required = false) Long userId,
+            @RequestAttribute(value = "currentUsername", required = false) String currentUsername,
+            @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+
+        Long currentUserId = currentUserId(currentUsername);
+        if (currentUserId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
+        }
+        return ResponseEntity.ok(Result.ok(
+                interviewService.history(currentUserId, currentRole, userId, pageNum, pageSize)));
+    }
+
+    /**
+     * GET /api/interviews/{sessionId}/detail
+     */
+    @Operation(summary = "会话详情", description = "会话信息 + 逐题作答（含题干）+ 评测结果；本人或教师可见")
+    @GetMapping("/{sessionId}/detail")
+    public ResponseEntity<Result<Map<String, Object>>> detail(
+            @PathVariable Long sessionId,
+            @RequestAttribute(value = "currentUsername", required = false) String currentUsername,
+            @RequestAttribute(value = "currentRole", required = false) Integer currentRole) {
+
+        Long userId = currentUserId(currentUsername);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
+        }
+        return ResponseEntity.ok(Result.ok(evaluationService.detail(userId, currentRole, sessionId)));
     }
 
     /**

@@ -1,25 +1,36 @@
 package com.demo.usermanagebackend.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.demo.usermanagebackend.common.BusinessException;
+import com.demo.usermanagebackend.common.PageResult;
 import com.demo.usermanagebackend.dto.AnswerRequest;
 import com.demo.usermanagebackend.dto.AnswerVO;
 import com.demo.usermanagebackend.dto.FinishVO;
 import com.demo.usermanagebackend.dto.FollowUpVO;
+import com.demo.usermanagebackend.dto.HistoryVO;
 import com.demo.usermanagebackend.dto.NextVO;
 import com.demo.usermanagebackend.dto.QuestionBrief;
 import com.demo.usermanagebackend.dto.StartRequest;
 import com.demo.usermanagebackend.dto.StartVO;
+import com.demo.usermanagebackend.mapper.DirectionMapper;
 import com.demo.usermanagebackend.mapper.InterviewAnswerMapper;
 import com.demo.usermanagebackend.mapper.InterviewMapper;
+import com.demo.usermanagebackend.model.Evaluation;
 import com.demo.usermanagebackend.model.InterviewAnswer;
 import com.demo.usermanagebackend.model.InterviewSession;
+import com.demo.usermanagebackend.model.JobDirection;
 import com.demo.usermanagebackend.model.Question;
 import com.demo.usermanagebackend.model.QuestionFollowup;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 面试流程：开始 → 下一题 → 作答（含追问）→ 结束
@@ -33,6 +44,14 @@ public class InterviewService {
 
     @Autowired
     private InterviewAnswerMapper answerMapper;
+
+    @Autowired
+    private DirectionMapper directionMapper;
+
+    @Autowired
+    private EvaluationService evaluationService;
+
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     /**
      * 开始面试：按方向抽题（难度从低到高），创建会话，返回第一题
@@ -101,17 +120,58 @@ public class InterviewService {
     }
 
     /**
-     * 结束面试：状态置为已结束，end_time 落库。
-     * 评分与报告在下一步实现（届时改为 status=3 并写 evaluation）
+     * 结束面试：先评分（写 evaluation + evaluation_item），再把会话置为「已评分」。
+     * 返回 totalScore 与 reportId，前端可拿 reportId 直接跳报告页。
      */
     public FinishVO finish(Long userId, Long sessionId) {
         InterviewSession session = requireOngoingSession(userId, sessionId);
 
-        session.setStatus(InterviewSession.STATUS_FINISHED);
         session.setEndTime(LocalDateTime.now());
-        interviewMapper.updateById(session);
+        Evaluation evaluation = evaluationService.evaluate(session);
 
-        return new FinishVO(session.getId(), session.getStatus(), session.getTotalScore(), null);
+        return new FinishVO(session.getId(), session.getStatus(), evaluation.getTotalScore(), evaluation.getId());
+    }
+
+    /**
+     * 历史记录分页：学生只看自己；教师可传 userId 查指定学生，不传则看全部
+     */
+    public PageResult<HistoryVO> history(Long userId, Integer role, Long queryUserId,
+                                          int pageNum, int pageSize) {
+        boolean teacher = Integer.valueOf(1).equals(role);
+        Long filterUserId = teacher ? queryUserId : userId;
+
+        LambdaQueryWrapper<InterviewSession> wrapper = new LambdaQueryWrapper<InterviewSession>()
+                .orderByDesc(InterviewSession::getStartTime)
+                .orderByDesc(InterviewSession::getId);
+        if (filterUserId != null) {
+            wrapper.eq(InterviewSession::getUserId, filterUserId);
+        }
+
+        Page<InterviewSession> page = new Page<>(Math.max(pageNum, 1), Math.min(Math.max(pageSize, 1), 100));
+        interviewMapper.selectPage(page, wrapper);
+
+        Map<Long, String> directionNames = new HashMap<>();
+        for (JobDirection direction : directionMapper.selectList(null)) {
+            directionNames.put(direction.getId(), direction.getName());
+        }
+
+        List<HistoryVO> records = new ArrayList<>();
+        for (InterviewSession session : page.getRecords()) {
+            records.add(new HistoryVO(
+                    session.getId(),
+                    directionNames.get(session.getDirectionId()),
+                    session.getRoundNo(),
+                    session.getTotalScore(),
+                    session.getStartTime() == null ? null : session.getStartTime().format(DATE_TIME),
+                    session.getStatus()));
+        }
+
+        PageResult<HistoryVO> result = new PageResult<>();
+        result.setRecords(records);
+        result.setTotal(page.getTotal());
+        result.setPageNum(page.getCurrent());
+        result.setPageSize(page.getSize());
+        return result;
     }
 
     /**
