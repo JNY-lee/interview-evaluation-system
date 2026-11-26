@@ -1,5 +1,7 @@
 package com.demo.usermanagebackend.service;
 
+import com.demo.usermanagebackend.dto.LoginRequest;
+import com.demo.usermanagebackend.dto.LoginVO;
 import com.demo.usermanagebackend.mapper.UserMapper;
 import com.demo.usermanagebackend.model.User;
 import com.demo.usermanagebackend.util.JwtUtil;
@@ -18,11 +20,28 @@ public class AuthService {
     @Autowired
     private JwtUtil jwtUtil;
 
-    public String authenticate(String username, String password) {
-        User user = userMapper.selectByUsername(username);
-        if (user != null && password != null && password.equals(user.getPassword())) {
-            return jwtUtil.generateToken(user);
+    /**
+     * 登录：密码错误统一抛 IllegalArgumentException，由 Controller 转成 401
+     */
+    public LoginVO login(LoginRequest request) {
+        String username = request.getUsername();
+        String password = request.getPassword();
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            throw new IllegalArgumentException("用户名和密码不能为空");
         }
-        throw new IllegalArgumentException("Invalid username or password");
+        User user = userMapper.selectByUsername(username.trim());
+        if (user == null || !password.equals(user.getPassword())) {
+            throw new IllegalArgumentException("用户名或密码错误");
+        }
+        String token = jwtUtil.generateToken(user);
+        return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(),
+                user.getRole(), user.getClassName());
+    }
+
+    /**
+     * 根据 Token 里的用户名查当前用户信息
+     */
+    public User getByUsername(String username) {
+        return userMapper.selectByUsername(username);
     }
 }

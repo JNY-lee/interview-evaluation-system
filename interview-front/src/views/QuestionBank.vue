@@ -135,18 +135,24 @@ const loadList = async () => {
   }
 }
 
-const openEditModal = (row = null) => {
+const openEditModal = async (row = null) => {
   dialogVisible.value = true
   if (row) {
-    // 只取 api.md #7/#8 约定的字段，避免把 directionName/createdAt 提交给后端
+    // 列表接口按 api.md #5 不返回参考答案与评分要点，编辑前先取详情，
+    // 否则保存时会把原有参考答案覆盖成空
+    let detail = row
+    try {
+      const res = await request.get(`/questions/${row.id}`)
+      detail = res.data || row
+    } catch (e) { /* 取详情失败则退化为用列表行数据 */ }
     editForm.value = {
-      id: row.id,
-      directionId: row.directionId,
-      category: row.category,
-      difficulty: row.difficulty,
-      content: row.content,
-      referenceAnswer: row.referenceAnswer || '',
-      scorePoints: row.scorePoints || ''
+      id: detail.id,
+      directionId: detail.directionId,
+      category: detail.category,
+      difficulty: detail.difficulty,
+      content: detail.content,
+      referenceAnswer: detail.referenceAnswer || '',
+      scorePoints: detail.scorePoints || ''
     }
   } else {
     editForm.value = emptyForm()

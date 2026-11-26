@@ -10,8 +10,8 @@ import org.apache.ibatis.annotations.Select;
 public interface UserMapper extends BaseMapper<User> {
 
     /**
-     * 根据用户名查找用户（登录校验用）
+     * 根据用户名查找用户（登录校验、/auth/me 用）
      */
-    @Select("SELECT * FROM users WHERE username = #{username}")
+    @Select("SELECT * FROM sys_user WHERE username = #{username}")
     User selectByUsername(@Param("username") String username);
 }

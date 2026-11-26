@@ -28,12 +28,14 @@ public class JwtRequestFilter implements HandlerInterceptor {
 
         String username = null;
         String jwt = null;
+        Integer role = null;
 
         // 3. 必须是 Bearer 开头
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             jwt = authorizationHeader.substring(7);
             try {
                 username = jwtUtil.extractUsername(jwt);
+                role = jwtUtil.extractRole(jwt);
             } catch (Exception e) {
                 username = null;
             }
@@ -41,9 +43,16 @@ public class JwtRequestFilter implements HandlerInterceptor {
 
         // 4. 用户名解析成功且 Token 有效才放行，否则返回 401
         if (username != null && jwtUtil.validateToken(jwt)) {
+            // 把当前用户信息放进 request，Controller 用 @RequestAttribute 取
+            request.setAttribute("currentUsername", username);
+            request.setAttribute("currentRole", role);
             return true;
         }
-        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
+
+        // 返回 JSON 格式的 401，前端 request.js 能直接读到 message
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"code\":401,\"message\":\"未登录或登录已过期\",\"data\":null}");
         return false;
     }
 }

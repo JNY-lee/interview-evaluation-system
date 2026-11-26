@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: user-manage-backend
+    name: interview-backend
 
   # 你自己的本机 MySQL（不是老师那台服务器）
   datasource:

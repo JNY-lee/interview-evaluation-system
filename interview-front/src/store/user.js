@@ -30,13 +30,15 @@ export const useUserStore = defineStore('user', {
       if (this.className) localStorage.setItem('className', this.className)
     },
     logout() {
+      const keys = ['token', 'userId', 'role', 'username', 'realName', 'className']
       this.token = ''
       this.userId = 0
       this.role = 0
       this.username = ''
       this.realName = ''
       this.className = ''
-      localStorage.clear()
+      // 只清本项目用到的键，不用 localStorage.clear()，避免影响同域下其他数据
+      keys.forEach(key => localStorage.removeItem(key))
     }
   }
 })

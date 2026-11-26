@@ -21,8 +21,8 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(jwtRequestFilter)
                 // 拦截所有 /api 开头的请求
                 .addPathPatterns("/api/**")
-                // 注册、登录不需要 Token
-                .excludePathPatterns("/api/users/register", "/api/users/login")
+                // 只有登录不需要 Token（/api/auth/me 需要）
+                .excludePathPatterns("/api/auth/login")
                 // Swagger 相关路径放行，方便在线调试
                 .excludePathPatterns("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/webjars/**");
     }

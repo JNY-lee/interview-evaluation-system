@@ -37,7 +37,7 @@
 | 项 | 内容 |
 |---|---|
 | 入参 | `{"username":"student01","password":"123456"}` |
-| 返回 | `{"token":"xxx","userId":3,"username":"student01","realName":"林小舟","role":2}` |
+| 返回 | `{"token":"xxx","userId":3,"username":"student01","realName":"林小舟","role":2,"className":"26演示软件1班"}` |
 | 错误 | 401 用户名或密码错误 |
 
 ### 2. GET /api/auth/me
@@ -210,3 +210,4 @@
 | 日期 | 变更 | 谁 |
 |---|---|---|
 | 2026-11-24 | 初稿，20 条 | 林知远 |
+| 2026-11-26 | 第 14 条 `finish` 改为自动评分（status=3）；实现第 16 条报告、第 17 条历史、第 15 条详情 | 林知远 |
