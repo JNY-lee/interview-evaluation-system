@@ -1,121 +1,63 @@
-# 用户管理系统 · 后端（user-manage-backend）
+# 智能模拟面试评测系统 · 后端
 
-Spring Boot 3 + MyBatis-Plus + MySQL + JWT + Swagger，接口与 `03-user-management/user-manage-front` 的
-`API接口文档.md` 完全对齐，可直接与 Vue 前端联调。
+课题五的后端服务：Spring Boot 3 + MyBatis-Plus + MySQL + JWT，端口 **8080**，包名沿用旧作业的 `com.demo.usermanagebackend`（全项目统一，未再改名）。
 
 ## 一、技术栈
 
 | 项目 | 版本 / 说明 |
 |---|---|
-| JDK | 17（本机 JDK 21 也能跑） |
+| JDK | 17+（本机 JDK 21 也可运行） |
 | Spring Boot | 3.5.6 |
-| MyBatis-Plus | 3.5.7（`mybatis-plus-spring-boot3-starter`） |
-| MySQL | 8.0（本机 `localhost:3306`） |
-| JWT | jjwt 0.11.5 |
-| Swagger | springdoc-openapi 2.8.9 |
-
-> 说明：课程 PDF 里写的是 springdoc 2.1.0，但 2.1.0 与 Spring Boot 3.5 不兼容（启动会报
-> `NoSuchMethodError`），所以换成了兼容的 2.8.9，注解用法完全一致。
+| MyBatis-Plus | 3.5.7 |
+| MySQL | 8.0，库名 `interview_system`，utf8mb4 |
+| JWT | jjwt 0.11.5，有效期 24 小时 |
+| 接口文档 | springdoc-openapi 2.8.9，`/swagger-ui.html` |
 
 ## 二、目录结构
 
 ```
-user-manage-backend
-├── db/init.sql                       # 建库建表 + 初始管理员
+interview-backend
 ├── pom.xml
 └── src/main
     ├── java/com/demo/usermanagebackend
     │   ├── UserManageBackendApplication.java
-    │   ├── config/                   # MybatisPlusConfig、WebConfig（拦截器 + CORS）、自动填充
-    │   ├── controller/UserController.java
-    │   ├── interceptor/JwtRequestFilter.java
-    │   ├── mapper/UserMapper.java
-    │   ├── model/User.java
-    │   ├── service/                  # UserService、UserServiceImpl、AuthService
-    │   └── util/JwtUtil.java
+    │   ├── config/          # MybatisPlusConfig、WebConfig（拦截器 + CORS）
+    │   ├── controller/      # Auth / Direction / Question / Interview / Stats
+    │   ├── service/         # 业务与五维规则评分引擎
+    │   ├── mapper/          # MyBatis-Plus Mapper
+    │   ├── model/           # 实体
+    │   ├── dto/             # 入参与返回对象
+    │   ├── interceptor/     # JwtRequestFilter
+    │   └── util/            # JwtUtil
     └── resources/application.yml
 ```
 
-## 三、启动步骤
+## 三、启动
 
-### 1. 建数据库
-
-本机 MySQL 已启动的情况下，执行：
-
-```bash
-mysql -u root -p < db/init.sql
-```
-
-或者直接在 Navicat / IDEA 的 Database 面板里执行 `db/init.sql` 的内容。
-执行完会得到：
-
-- 数据库 `user_management_system`
-- 表 `users`
-- 初始账号 `admin / admin`（role=1 管理员）
-
-### 2. 启动后端
-
-用 IDEA 打开 `user-manage-backend` 文件夹，等 Maven 依赖下载完，
-运行 `UserManageBackendApplication`。启动成功后：
-
-- 接口地址：`http://localhost:8080/api/users`
-- Swagger 文档：`http://localhost:8080/swagger-ui/index.html`
-
-> 如果报 `Port 8080 was already in use`，说明你之前那个 mybatis-xml 应用还在跑，
-> 先在 IDEA 里把它停掉，或者在 `application.yml` 里把 `server.port` 改成 8081。
-
-### 3. 启动前端并联调
-
-前端 `vite.config.js` 的代理已改成：
-
-```js
-'/api': { target: 'http://localhost:8080', changeOrigin: true }
-```
-
-然后在 `user-manage-front` 目录执行：
+1. 先确保 MySQL 已启动，且已执行仓库根的 `db/init.sql`（只需一次，脚本开头会 DROP 重建，已有数据时不要执行）。
+2. 数据库账号在 `src/main/resources/application.yml` 的 `spring.datasource` 中修改（默认 `root/123456`）。
+3. 打包并运行：
 
 ```bash
-npm run dev
+mvn clean package -DskipTests
+java -jar target/interview-backend-0.0.1-SNAPSHOT.jar
 ```
 
-浏览器打开 `http://localhost:5173`，用 `admin / admin` 登录即可。
+也可以用 IDEA 打开本目录，运行 `UserManageBackendApplication`。
 
-## 四、接口清单（与前端文档一致）
+4. 验证：`curl http://localhost:8080/api/directions` 未带 token 应返回 `{"code":401,...}`，说明服务已起。
 
-| # | 方法 | 路径 | 说明 | 认证 | 成功返回 |
-|---|---|---|---|---|---|
-| 1 | POST | `/api/users/register` | 注册 | 否 | 201 `"User registered successfully"` |
-| 2 | POST | `/api/users/login` | 登录 | 否 | 200 纯文本 JWT |
-| 3 | GET | `/api/users/{username}` | 按用户名查 | 是 | 200 User JSON |
-| 4 | PUT | `/api/users/`（不带尾斜杠也行） | 按 body 里的 id 更新 | 是 | 200 更新后的 User |
-| 5 | GET | `/api/users` | 全部用户（数组） | 是 | 200 User[] |
-| 5-1 | GET | `/api/users/page?pageNum=1&pageSize=10` | 分页（作业任务 4） | 是 | 200 分页对象 |
-| 6 | DELETE | `/api/users/{id}` | 按 id 删除 | 是 | 200 `"User deleted successfully"` |
+## 四、接口与账号
 
-错误返回：
+- 接口契约：`../docs/api.md`（20 条，统一返回 `{code,message,data}`）
+- 在线调试：<http://localhost:8080/swagger-ui.html>
+- 演示账号：`teacher01 / 123456`（教师）、`student01 / 123456`（学生）
 
-- 未带 Token / Token 无效：401
-- 用户名重复：409 `"User already exists"`
-- 用户不存在：404 `"User not found"`
-- 登录失败：401 `"Invalid username/password"`
+## 五、常见问题
 
-## 五、几个实现细节（答辩/写报告可以用）
-
-1. **密码不明文回显**：`User.password` 加了
-   `@JsonProperty(access = WRITE_ONLY)`，注册/登录能收密码，但查询接口返回的 JSON 里没有密码。
-2. **更新时间自动填充**：`MyMetaObjectHandler` 负责写 `createdAt` / `updatedAt`。
-3. **更新是“按需更新”**：`updateById` 默认忽略 null 字段，前端只传要改的字段也不会把别的字段清空；
-   前端为了兼容旧逻辑仍然会带上 `role`，不影响结果。
-4. **邮箱可空**：课程 PDF 的建表语句写的是 `email NOT NULL UNIQUE`，但接口文档写“邮箱非必填”。
-   本项目的表结构改成 `email VARCHAR(100) UNIQUE`（可为空），注册时把空字符串转成 null，
-   这样前端不填邮箱也能注册成功（MySQL 的唯一索引允许多个 NULL）。
-5. **CORS**：`WebConfig` 允许所有来源（`allowedOriginPatterns("*")`）并放行 OPTIONS 预检，
-   前端 5173 直连 8080、或者走 Vite 代理都不会被拦。
-
-## 六、Apifox 自测顺序
-
-1. `POST /api/users/login`，body `{"username":"admin","password":"admin"}`，拿到纯文本 Token。
-2. 在 Apifox 的“目录/环境”里把 Token 存成变量，或每个请求手动加 Header：
-   `Authorization: Bearer <token>`。
-3. 依次测：注册 → 查单个 → 查列表 → 分页 → 更新 → 删除。
-4. 注册重复用户名应返回 409；不带 Token 查列表应返回 401。
+| 现象 | 处理 |
+|---|---|
+| 启动报 8080 被占用 | 先停掉占用进程：`netstat -ano \| findstr :8080`，再 `taskkill /PID <pid> /F` |
+| 登录返回 401 且提示"登录已过期" | 8080 上跑的可能不是本项目（旧作业也用 8080），确认 jar 或启动类是否正确 |
+| 打包报 rename 失败 | 旧 jar 仍在运行，先停进程再 `mvn clean package` |
+| 中文路径控制台乱码 | IDEA 对 `D:\WEB全栈` 的显示问题，不影响运行 |
