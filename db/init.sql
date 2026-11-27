@@ -1,7 +1,7 @@
 -- ============================================================
 -- 课题五：智能模拟面试评测系统  初始化脚本
 -- 用法：mysql -u root -p < init.sql
--- 说明：一键建库 + 9 张表 + 种子数据（3 岗位 × 10 题 + 7 账号 + 2 条历史记录）
+-- 说明：一键建库 + 9 张表 + 种子数据（4 岗位 × 10 题 + 7 账号 + 2 条历史记录）
 -- ============================================================
 
 SET NAMES utf8mb4;
@@ -257,12 +257,47 @@ INSERT INTO question (direction_id, category, difficulty, content, reference_ans
  '按 STAR：测试场景、怎么构造数据、发现的现象、定位与推动修复、上线后验证结果。',
  '场景,数据构造,定位,推动修复');
 
--- 追问链示例（有代表性的 4 条）
+-- 大数据开发（direction_id = 4）
+INSERT INTO question (direction_id, category, difficulty, content, reference_answer, score_points) VALUES
+(4, '基础', 1, 'HDFS 的架构是怎样的？副本机制解决什么问题？',
+ 'HDFS 采用主从架构：NameNode 管理元数据与目录树，DataNode 存储实际数据块；文件按 128MB 切块，每块默认 3 个副本分散到不同节点与机架。副本用于容错，并在读取时提供并行吞吐；NameNode 通过心跳和副本报告感知 DataNode 状态。',
+ 'NameNode,DataNode,数据块,副本,心跳'),
+(4, '基础', 2, 'MapReduce 的执行流程分哪几个阶段？',
+ '输入切片后由 Map 任务并行处理，输出经分区、排序、合并（Shuffle）后交给 Reduce 汇总；整体为 Map → Shuffle → Reduce，中间结果落盘，任务失败可重试。',
+ '切片,Map,Shuffle,Reduce,分区,排序'),
+(4, '基础', 2, 'Spark 和 MapReduce 的主要区别是什么？',
+ 'Spark 基于内存做迭代计算，用 DAG 调度拆成多个 Stage，减少中间落盘；MapReduce 每个作业多次读写 HDFS，延迟高。Spark 适合迭代与交互式场景，MR 适合一次扫描的大批量离线处理。',
+ '内存计算,DAG,Stage,落盘,迭代'),
+(4, '进阶', 3, 'RDD 有哪些核心特性？',
+ 'RDD 是不可变、可分区、可并行计算的数据集合，记录血缘（lineage）用于容错；算子分转换（惰性）与行动（触发计算），中间结果可用 cache/persist 复用。',
+ '不可变,分区,血缘,惰性,转换,行动'),
+(4, '基础', 2, 'Hive 内部表和外部表的区别？删除时分别发生什么？',
+ '内部表的数据由 Hive 管理，删除表会同时删除 HDFS 上的数据；外部表只删除元数据，数据文件保留。外部表适合多系统共享的原始数据，内部表适合 Hive 独占的中间结果。',
+ '元数据,内部表,外部表,HDFS,删除'),
+(4, '进阶', 3, 'Hive 分区和分桶的区别？各自适用什么场景？',
+ '分区按字段值建目录（如 dt=2026-11-27），缩小扫描范围，适合时间、地区等低基数且常用于过滤的字段；分桶按 hash 取模把数据切成固定文件，利于采样和 map 端 join，适合高基数的 join key。',
+ '分区,目录,分桶,hash,过滤,join'),
+(4, '进阶', 3, 'Kafka 为什么吞吐高？分区和消费者组起什么作用？',
+ '顺序追加写磁盘、页缓存与零拷贝、批量发送与压缩，减少随机 IO 和数据拷贝；Topic 分区提供并行度并保证分区内有序，消费者组内每个分区只由一个消费者消费，从而水平扩展。',
+ '顺序写,零拷贝,批量,分区,消费者组,并行'),
+(4, '进阶', 3, 'Flink 的时间语义有哪几种？Watermark 解决什么问题？',
+ '事件时间、处理时间、摄入时间。Watermark 用于事件时间下处理乱序和迟到数据，表示该时间之前的数据基本到齐，用来触发窗口计算；可配合 allowedLateness 处理迟到元素。',
+ '事件时间,处理时间,Watermark,乱序,窗口,迟到'),
+(4, '场景', 3, '数据倾斜有哪些表现？怎么解决？',
+ '表现为少数 Task 长时间运行、其他 Task 空闲、作业卡在某个 Stage。解决：热点 key 加随机前缀打散后两阶段聚合；小表 broadcast join 避免 shuffle；提高并行度；单独处理 null 与异常 key；必要时拆分作业。',
+ '长尾,Task,加盐,两阶段聚合,broadcast,并行度'),
+(4, '综合', 2, '数据仓库为什么要分层？ODS、DWD、DWS、ADS 各做什么？',
+ '分层为了职责清晰、复用和可追溯：ODS 贴源存放原始数据；DWD 做清洗、去重、维度关联形成明细；DWS 按主题做轻度汇总；ADS 面向报表与接口输出。分层避免重复计算，问题也能回溯到源头。',
+ 'ODS,DWD,DWS,ADS,清洗,汇总,复用');
+
+-- 追问链示例（有代表性的 6 条）
 INSERT INTO question_followup (question_id, trigger_keyword, followup_content) VALUES
 (2, '红黑树', '那你知道链表转红黑树的条件吗？为什么是 8 和 64？'),
 (2, '扩容', '扩容时 JDK8 是怎么迁移数据的？和 JDK7 有什么区别？'),
 (6, '最左前缀', '如果查询条件顺序和索引顺序不一致，还会走索引吗？'),
-(18, 'Proxy', 'Proxy 相比 defineProperty 在数组操作上有什么优势？');
+(18, 'Proxy', 'Proxy 相比 defineProperty 在数组操作上有什么优势？'),
+(31, '副本', '副本分散在不同机架，如果某个 DataNode 宕机，HDFS 是怎么补回副本的？'),
+(33, 'DAG', 'Spark 的宽依赖和窄依赖有什么区别？为什么要按 Stage 切分？');
 
 -- 历史面试记录（给趋势图用）
 INSERT INTO interview_session (user_id, direction_id, round_no, status, start_time, end_time, total_score) VALUES
