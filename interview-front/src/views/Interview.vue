@@ -23,12 +23,15 @@
       <el-alert :title="'追问：' + (followUp.content || '')" type="warning" :closable="false" />
     </div>
 
-    <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答" />
+    <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答" :disabled="!!followUp" />
 
     <div class="word-count">{{ answerText.length }} 字</div>
 
-    <el-button style="margin-top:10px" type="primary" :loading="submitting" :disabled="generating" @click="submitAnswer">
+    <el-button v-if="!followUp" style="margin-top:10px" type="primary" :loading="submitting" :disabled="generating" @click="submitAnswer">
       提交答案
+    </el-button>
+    <el-button v-else style="margin-top:10px" type="primary" :loading="submitting" :disabled="generating" @click="continueNext">
+      继续下一题
     </el-button>
     <el-button style="margin-top:10px;margin-left:10px" :disabled="generating" @click="handleFinishClick">
       结束面试
@@ -106,19 +109,38 @@ const submitAnswer = async () => {
     })
     followUp.value = resAnswer.data?.followUp || null
 
-    const resNext = await request.get(`/interviews/${sessionId.value}/next`, {
-      params: { currentSeq: curQuestion.value.sequenceNo }
-    })
+    // 命中追问：先停留在当前题，让用户看到追问，点「继续下一题」后再取下一题
+    if (followUp.value) return
 
-    if (resNext.data?.isLast) {
-      // 最后一题答完自动结束，不再二次确认
-      await finishInterview()
-    } else {
-      curQuestion.value = resNext.data.question
-      answerText.value = ''
-      questionStartTime = Date.now()
-      followUp.value = null   // 清空上一题的追问，避免串到下一题
-    }
+    await goNext()
+  } catch (e) { /* 拦截器已提示 */ } finally {
+    submitting.value = false
+  }
+}
+
+// 取下一题；没有下一题就结束面试
+const goNext = async () => {
+  const resNext = await request.get(`/interviews/${sessionId.value}/next`, {
+    params: { currentSeq: curQuestion.value.sequenceNo }
+  })
+
+  if (resNext.data?.isLast) {
+    // 最后一题答完自动结束，不再二次确认
+    await finishInterview()
+  } else {
+    curQuestion.value = resNext.data.question
+    answerText.value = ''
+    questionStartTime = Date.now()
+    followUp.value = null   // 清空上一题的追问，避免串到下一题
+  }
+}
+
+// 看完追问后手动进入下一题
+const continueNext = async () => {
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    await goNext()
   } catch (e) { /* 拦截器已提示 */ } finally {
     submitting.value = false
   }
