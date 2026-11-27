@@ -100,8 +100,11 @@
 ### 10. POST /api/questions/import （教师）
 | 项 | 内容 |
 |---|---|
-| 入参 | multipart：`file`（JSON 或 Excel）、`directionId` |
-| 返回 | `{"imported":12,"failed":1,"failedRows":[3]}`；同时写 `question_import_log` |
+| 入参 | multipart：`file`（**仅 JSON**，≤5MB，单次 ≤200 条）、`directionId`（导入到该方向） |
+| JSON 结构 | 顶层为数组：`[{"content":"题干","category":"基础","difficulty":2,"referenceAnswer":"...","scorePoints":"a,b"}]`；也接受 `{"questions":[...]}` |
+| 逐行校验 | `content` 必填；`category` 缺省「综合」、最长 30 字；`difficulty` 只能 1/2/3，缺省 2；`scorePoints` 最长 255 字；失败行跳过，不影响其他行 |
+| 返回 | `{"imported":12,"failed":1,"failedRows":[3],"errors":[{"row":3,"reason":"题干不能为空"}]}`；同时写 `question_import_log`（操作人、文件名、成功条数） |
+| 错误码 | 400 文件为空/非 .json/JSON 解析失败/方向不存在/超过 200 条；401 未登录；403 非教师 |
 
 ---
 

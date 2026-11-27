@@ -19,6 +19,7 @@
         @clear="loadList"
       />
       <el-button type="primary" style="margin-left:10px;background:#e67722;border-color:#e67722" @click="openEditModal()">新增题目</el-button>
+      <el-button style="margin-left:8px" @click="openImportModal">批量导入</el-button>
     </div>
 
     <el-table :data="tableData" border v-loading="loading" style="margin-top:15px">
@@ -72,6 +73,53 @@
         <el-button type="primary" :loading="saving" @click="submitEdit">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="importVisible" title="批量导入题目" width="620px" @closed="resetImport">
+      <el-form label-width="100px">
+        <el-form-item label="目标方向">
+          <el-select v-model="importDirectionId" placeholder="导入到哪个岗位方向" style="width:100%">
+            <el-option v-for="d in directionList" :key="d.id" :label="d.name" :value="d.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="JSON 文件">
+          <input ref="fileInputRef" type="file" accept=".json,application/json" style="display:none" @change="onFileChange" />
+          <el-button @click="pickFile">选择 JSON 文件</el-button>
+          <span class="file-name">{{ importFileName || '未选择文件' }}</span>
+        </el-form-item>
+      </el-form>
+
+      <div class="import-tip">
+        <p>文件格式：JSON 数组，单次最多 200 条。示例：</p>
+        <pre>[{ "content": "题干（必填）", "category": "基础", "difficulty": 2,
+  "referenceAnswer": "参考答案", "scorePoints": "要点1,要点2" }]</pre>
+        <p>content 必填；category 缺省为「综合」，difficulty 缺省为 2；失败行会跳过，不影响其他行。</p>
+        <el-button link type="primary" @click="downloadTemplate">下载模板</el-button>
+      </div>
+
+      <div v-if="importResult" class="import-result">
+        <el-alert
+          :type="importResult.failed ? 'warning' : 'success'"
+          :closable="false"
+          show-icon
+          :title="`导入完成：成功 ${importResult.imported} 条，失败 ${importResult.failed} 条`"
+        />
+        <el-table
+          v-if="importResult.errors && importResult.errors.length"
+          :data="importResult.errors"
+          size="small"
+          border
+          style="margin-top:10px"
+        >
+          <el-table-column prop="row" label="行号" width="80" />
+          <el-table-column prop="reason" label="失败原因" />
+        </el-table>
+      </div>
+
+      <template #footer>
+        <el-button @click="importVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="importing" @click="submitImport">开始导入</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -86,6 +134,15 @@ const pageTotal = ref(0)
 const dialogVisible = ref(false)
 const loading = ref(false)
 const saving = ref(false)
+
+// 批量导入
+const importVisible = ref(false)
+const importDirectionId = ref(null)
+const importFileName = ref('')
+const importFile = ref(null)
+const importing = ref(false)
+const importResult = ref(null)
+const fileInputRef = ref(null)
 
 const filter = ref({
   directionId: null,
@@ -188,6 +245,97 @@ const handleDel = async (id) => {
   }
 }
 
+// api.md #10 POST /questions/import（multipart：file + directionId）
+const openImportModal = () => {
+  importVisible.value = true
+  importDirectionId.value = filter.value.directionId || null
+  importResult.value = null
+}
+
+const resetImport = () => {
+  importDirectionId.value = null
+  importFileName.value = ''
+  importFile.value = null
+  importResult.value = null
+  importing.value = false
+  if (fileInputRef.value) fileInputRef.value.value = ''
+}
+
+const pickFile = () => {
+  if (fileInputRef.value) fileInputRef.value.click()
+}
+
+const onFileChange = (e) => {
+  const file = e.target.files && e.target.files[0]
+  importResult.value = null
+  if (!file) {
+    importFile.value = null
+    importFileName.value = ''
+    return
+  }
+  if (!/\.json$/i.test(file.name)) {
+    ElMessage.warning('请选择 .json 文件')
+    e.target.value = ''
+    importFile.value = null
+    importFileName.value = ''
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('文件不能超过 5MB')
+    e.target.value = ''
+    importFile.value = null
+    importFileName.value = ''
+    return
+  }
+  importFile.value = file
+  importFileName.value = file.name
+}
+
+const submitImport = async () => {
+  if (!importDirectionId.value) {
+    ElMessage.warning('请选择目标岗位方向')
+    return
+  }
+  if (!importFile.value) {
+    ElMessage.warning('请选择 JSON 文件')
+    return
+  }
+  importing.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', importFile.value)
+    fd.append('directionId', String(importDirectionId.value))
+    const res = await request.post('/questions/import', fd)
+    importResult.value = res.data
+    if (res.data?.imported > 0) {
+      ElMessage.success(`成功导入 ${res.data.imported} 条`)
+      loadList()
+      loadDirection()
+    }
+  } catch (e) { /* 拦截器已提示 */ } finally {
+    importing.value = false
+  }
+}
+
+const downloadTemplate = () => {
+  const template = [
+    {
+      content: '示例：请介绍一下 HashMap 的底层结构',
+      category: '基础',
+      difficulty: 2,
+      referenceAnswer: '数组 + 链表 + 红黑树，扩容与哈希冲突处理……',
+      scorePoints: '数组,链表,红黑树,扩容'
+    }
+  ]
+  const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = '题库导入模板.json'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 onMounted(() => {
   loadDirection()
   loadList()
@@ -197,4 +345,9 @@ onMounted(() => {
 <style scoped>
 .page { padding: 20px; }
 .filter-bar { display: flex; align-items: center; flex-wrap: wrap; }
+.file-name { margin-left: 10px; color: #666; font-size: 13px; }
+.import-tip { background: #fafafa; border: 1px solid #eee; border-radius: 4px; padding: 10px 12px; font-size: 13px; color: #666; }
+.import-tip p { margin: 4px 0; }
+.import-tip pre { margin: 6px 0; white-space: pre-wrap; word-break: break-all; color: #333; }
+.import-result { margin-top: 12px; }
 </style>

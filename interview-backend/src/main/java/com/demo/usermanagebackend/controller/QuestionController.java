@@ -2,8 +2,12 @@ package com.demo.usermanagebackend.controller;
 
 import com.demo.usermanagebackend.common.PageResult;
 import com.demo.usermanagebackend.common.Result;
+import com.demo.usermanagebackend.dto.ImportResultVO;
 import com.demo.usermanagebackend.dto.QuestionVO;
 import com.demo.usermanagebackend.model.Question;
+import com.demo.usermanagebackend.model.User;
+import com.demo.usermanagebackend.service.AuthService;
+import com.demo.usermanagebackend.service.QuestionImportService;
 import com.demo.usermanagebackend.service.QuestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 题库接口，对应 docs/api.md 第 5~9 条
@@ -32,6 +37,12 @@ public class QuestionController {
 
     @Autowired
     private QuestionService questionService;
+
+    @Autowired
+    private QuestionImportService questionImportService;
+
+    @Autowired
+    private AuthService authService;
 
     /**
      * GET /api/questions/page?directionId=1&difficulty=2&keyword=集合&pageNum=1&pageSize=10
@@ -95,6 +106,32 @@ public class QuestionController {
             return ResponseEntity.badRequest().body(Result.error(400, error));
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(Result.ok(questionService.create(question)));
+    }
+
+    /**
+     * POST /api/questions/import —— 批量导入（教师）
+     * multipart/form-data：file（JSON 文件）+ directionId（目标方向）
+     * 返回 { imported, failed, failedRows, errors }，合法行入库、非法行跳过
+     */
+    @Operation(summary = "批量导入题目",
+            description = "上传 JSON 文件，单次最多 200 条；逐行校验，失败行不影响成功行；仅教师可操作")
+    @PostMapping("/import")
+    public ResponseEntity<?> importQuestions(
+            @Parameter(description = "JSON 文件（.json）") @RequestParam(value = "file", required = false) MultipartFile file,
+            @Parameter(description = "目标岗位方向 id") @RequestParam(value = "directionId", required = false) Long directionId,
+            @RequestAttribute(value = "currentRole", required = false) Integer currentRole,
+            @RequestAttribute(value = "currentUsername", required = false) String currentUsername) {
+
+        ResponseEntity<?> deny = checkTeacher(currentRole);
+        if (deny != null) {
+            return deny;
+        }
+        User operator = currentUsername == null ? null : authService.getByUsername(currentUsername);
+        if (operator == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Result.error(401, "未登录或登录已过期"));
+        }
+        ImportResultVO result = questionImportService.importQuestions(file, directionId, operator.getId());
+        return ResponseEntity.ok(Result.ok(result));
     }
 
     /**

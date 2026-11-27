@@ -7,6 +7,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 /**
  * 全局异常处理：业务异常按自己的 code 返回，其余按 400/500 兜底。
@@ -44,6 +46,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Result<Void>> handleNotReadable(HttpMessageNotReadableException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Result.error(400, "请求体格式不正确，请检查 JSON 字段"));
+    }
+
+    /**
+     * 上传文件超过 spring.servlet.multipart 限制
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Result<Void>> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Result.error(400, "文件过大，单个文件不能超过 5MB"));
+    }
+
+    /**
+     * multipart 请求不完整，例如表单里没有 file 字段
+     */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Result<Void>> handleMultipart(MultipartException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Result.error(400, "上传失败，请确认表单包含 file 文件字段"));
     }
 
     @ExceptionHandler(Exception.class)

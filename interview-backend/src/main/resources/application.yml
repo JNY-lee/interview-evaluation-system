@@ -12,6 +12,12 @@ spring:
     username: root
     password: "123456"
 
+  # 题库批量导入：JSON 文件上限 5MB（单次最多 200 条，正常远小于此）
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
 mybatis-plus:
   configuration:
     # 下划线转驼峰：created_at -> createdAt
