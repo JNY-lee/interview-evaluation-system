@@ -25,6 +25,13 @@ function clearLoginState() {
 }
 
 // 响应拦截器：严格按 docs/api.md 的 { code, message, data } 契约
+// 报告接口 404 属于业务预期（这场还没评分），由页面自己展示空状态，不弹全局红条
+const isSilent404 = (err) => {
+  const status = err?.response?.status
+  const url = err?.config?.url || ''
+  return status === 404 && /\/interviews\/\d+\/report\/?$/.test(url)
+}
+
 service.interceptors.response.use(
   res => {
     const body = res.data
@@ -46,6 +53,8 @@ service.interceptors.response.use(
       clearLoginState()
       location.href = '/#/login'
       ElMessage.warning('登录已失效，请重新登录')
+    } else if (isSilent404(err)) {
+      // 报告未生成：交给报告页渲染空状态
     } else {
       const data = err.response?.data
       ElMessage.error(data?.message || err.message || '网络请求异常')
