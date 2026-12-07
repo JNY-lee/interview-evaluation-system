@@ -20,6 +20,7 @@
       />
       <el-button type="primary" style="margin-left:10px;background:#e67722;border-color:#e67722" @click="openEditModal()">新增题目</el-button>
       <el-button style="margin-left:8px" @click="openImportModal">批量导入</el-button>
+      <el-button style="margin-left:8px" @click="openDirectionModal">新增岗位方向</el-button>
     </div>
 
     <el-table :data="tableData" border v-loading="loading" style="margin-top:15px">
@@ -71,6 +72,24 @@
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="submitEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="directionDialogVisible" title="新增岗位方向" width="480px">
+      <el-form :model="directionForm" label-width="90px">
+        <el-form-item label="方向名称" required>
+          <el-input v-model="directionForm.name" maxlength="50" show-word-limit placeholder="例如：前端开发" />
+        </el-form-item>
+        <el-form-item label="方向描述">
+          <el-input v-model="directionForm.description" type="textarea" :rows="2" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="默认轮次">
+          <el-input-number v-model="directionForm.roundCount" :min="1" :max="5" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="directionDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="directionSaving" @click="submitDirection">保存</el-button>
       </template>
     </el-dialog>
 
@@ -134,6 +153,11 @@ const pageTotal = ref(0)
 const dialogVisible = ref(false)
 const loading = ref(false)
 const saving = ref(false)
+
+// 新增岗位方向
+const directionDialogVisible = ref(false)
+const directionSaving = ref(false)
+const directionForm = ref({ name: '', description: '', roundCount: 2 })
 
 // 批量导入
 const importVisible = ref(false)
@@ -242,6 +266,35 @@ const handleDel = async (id) => {
     loadList()
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') { /* 拦截器已提示 */ }
+  }
+}
+
+// api.md #4 POST /directions（教师）
+const openDirectionModal = () => {
+  directionForm.value = { name: '', description: '', roundCount: 2 }
+  directionDialogVisible.value = true
+}
+
+const submitDirection = async () => {
+  const name = (directionForm.value.name || '').trim()
+  if (!name) {
+    ElMessage.warning('请输入方向名称')
+    return
+  }
+  directionSaving.value = true
+  try {
+    await request.post('/directions', {
+      name,
+      description: directionForm.value.description || null,
+      roundCount: directionForm.value.roundCount
+    })
+    ElMessage.success('方向新增成功')
+    directionDialogVisible.value = false
+    await loadDirection()
+  } catch (e) {
+    // 409「该方向已存在」由 request.js 拦截器提示；保留弹窗让用户改名字
+  } finally {
+    directionSaving.value = false
   }
 }
 

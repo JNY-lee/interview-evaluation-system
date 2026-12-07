@@ -4,6 +4,10 @@
   <el-select v-model="selectedDirection" placeholder="选择岗位方向" :disabled="!!sessionId">
     <el-option v-for="d in dirList" :key="d.id" :label="d.name" :value="d.id" />
   </el-select>
+  <el-select v-model="selectedRound" placeholder="选择轮次" style="width:130px;margin-left:10px" :disabled="!!sessionId">
+    <el-option label="第 1 轮" :value="1" />
+    <el-option label="第 2 轮" :value="2" />
+  </el-select>
   <el-button
     type="primary"
     style="margin-left:10px"
@@ -12,6 +16,7 @@
   >开始面试</el-button>
 
   <div v-if="curQuestion" class="q-block">
+    <div class="round-hint">当前为第 {{ selectedRound }} 轮面试</div>
     <div class="progress-line">
       <el-progress :percentage="progressPercent" :stroke-width="10" style="flex:1" />
       <span class="remain">剩余 {{ remainCount }} 题</span>
@@ -51,6 +56,7 @@ const router = useRouter()
 
 const dirList = ref([])
 const selectedDirection = ref(null)
+const selectedRound = ref(1)
 const sessionId = ref(null)
 const totalQuestions = ref(0)
 const curQuestion = ref(null)
@@ -83,7 +89,7 @@ const startInterview = async () => {
   try {
     const res = await request.post('/interviews/start', {
       directionId: selectedDirection.value,
-      roundNo: 1
+      roundNo: selectedRound.value
     })
     sessionId.value = res.data.sessionId
     totalQuestions.value = res.data.totalQuestions || 0
@@ -187,6 +193,7 @@ onMounted(loadDir)
 <style scoped>
 .interview-page { padding: 20px; }
 .q-block { margin-top: 20px; padding: 20px; background: #fff; border-radius: 8px; }
+.round-hint { margin-bottom: 12px; color: #64748b; font-size: 14px; }
 .progress-line { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .remain { white-space: nowrap; color: #64748b; font-size: 14px; }
 .follow-block { margin: 12px 0; }
