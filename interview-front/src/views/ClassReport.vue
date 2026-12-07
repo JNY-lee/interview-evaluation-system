@@ -13,6 +13,7 @@
         style="width:220px"
       >
         <el-option label="26演示软件1班" value="26演示软件1班" />
+        <el-option label="26演示软件2班" value="26演示软件2班" />
       </el-select>
       <el-select
         v-model="filters.directionId"
