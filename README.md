@@ -44,7 +44,7 @@ interview-evaluation-system/
 │  ├─ 多角色登录说明.md
 │  ├─ 分工表.md
 │  ├─ samples/report-example.json
-│  └─ screenshots/          # 页面效果图（前端 4 项改动合入后需重拍）
+│  └─ screenshots/          # 页面效果图（02/03/07/08 已重拍，01/04/05/06 仍旧图）
 ├─ interview-backend/       # Spring Boot 后端，端口 8080
 ├─ interview-front/         # Vue 3 前端，端口 5173
 ├─ 启动.bat                 # Windows 一键启动
