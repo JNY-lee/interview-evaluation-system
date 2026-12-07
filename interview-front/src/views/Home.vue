@@ -14,7 +14,6 @@
       </div>
     </div>
 
-    
     <template v-if="userStore.isStudent">
       <el-card class="trend-card">
         <h3>个人能力趋势 · 总分</h3>
