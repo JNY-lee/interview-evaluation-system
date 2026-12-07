@@ -156,12 +156,12 @@ onUnmounted(() => {
 <style scoped>
 .welcome-card {
   background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  color: #fff;
+  color: #ffffff;
   border-radius: 12px;
   padding: 28px;
   margin-bottom: 24px;
 }
-.welcome-card h3 { font-size: 22px; margin-bottom: 8px; }
+.welcome-card h3 { font-size: 22px; margin-bottom: 8px;color:#cbd5e1 }
 .welcome-card p { color: #cbd5e1; font-size: 14px; }
 .stat-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; }
 .stat-card {
