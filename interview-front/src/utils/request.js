@@ -24,6 +24,12 @@ function clearLoginState() {
     .forEach(key => localStorage.removeItem(key))
 }
 
+// 登录态失效：清空本地登录信息后整页重载，交给路由守卫统一跳登录页
+function redirectToLogin() {
+  clearLoginState()
+  setTimeout(() => window.location.reload(), 300)
+}
+
 // 响应拦截器：严格按 docs/api.md 的 { code, message, data } 契约
 // 报告接口 404 属于业务预期（这场还没评分），由页面自己展示空状态，不弹全局红条
 const isSilent404 = (err) => {
@@ -42,8 +48,7 @@ service.interceptors.response.use(
       if (body.code !== 200) {
         ElMessage.error(body.message || '请求失败')
         if (body.code === 401 && !isLoginRequest(res.config?.url)) {
-          clearLoginState()
-          location.href = '/#/login'
+          redirectToLogin()
         }
         return Promise.reject(new Error(body.message || '请求失败'))
       }
@@ -57,9 +62,8 @@ service.interceptors.response.use(
         // 登录接口：只弹后端返回的 message（如"用户名或密码错误"），不清登录态、不跳登录页
         ElMessage.error(err.response.data?.message || '登录失败')
       } else {
-        clearLoginState()
-        location.href = '/#/login'
         ElMessage.warning('登录已失效，请重新登录')
+        redirectToLogin()
       }
     } else if (isSilent404(err)) {
       // 报告未生成：交给报告页渲染空状态
