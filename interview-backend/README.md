@@ -22,11 +22,12 @@ interview-backend
     ├── java/com/demo/usermanagebackend
     │   ├── UserManageBackendApplication.java
     │   ├── config/          # MybatisPlusConfig、WebConfig（拦截器 + CORS）
-    │   ├── controller/      # Auth / Direction / Question / Interview / Stats
-    │   ├── service/         # 业务与五维规则评分引擎
+    │   ├── controller/      # Auth / Direction / Question / Interview / Stats / User
+    │   ├── service/         # 业务与五维规则评分引擎、自适应出题、学生管理
     │   ├── mapper/          # MyBatis-Plus Mapper
-    │   ├── model/           # 实体
+    │   ├── model/           # 实体（含 InterviewSessionQuestion）
     │   ├── dto/             # 入参与返回对象
+    │   ├── common/          # QuestionType / QuestionValidator 等
     │   ├── interceptor/     # JwtRequestFilter
     │   └── util/            # JwtUtil
     └── resources/application.yml
@@ -49,7 +50,9 @@ java -jar target/interview-backend-0.0.1-SNAPSHOT.jar
 
 ## 四、接口与账号
 
-- 接口契约：`../docs/api.md`（20 条，统一返回 `{code,message,data}`）
+- 接口契约：`../docs/api.md`（24 条，v2，统一返回 `{code,message,data}`）
+- 二期新增：多题型（单选/多选/判断/简答）、客观题判分、自适应出题、跨轮策略、学生管理（添加/毕业状态）
+- 升级已有 v1 库：执行 `../db/migration_v2.sql`，不要重跑 `init.sql`
 - 在线调试：<http://localhost:8080/swagger-ui.html>
 - 演示账号：`teacher01 / 123456`（教师）、`student01 / 123456`（学生）
 

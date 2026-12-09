@@ -1,14 +1,18 @@
 package com.demo.usermanagebackend.service;
 
 import com.demo.usermanagebackend.common.BusinessException;
+import com.demo.usermanagebackend.common.QuestionType;
+import com.demo.usermanagebackend.common.QuestionValidator;
 import com.demo.usermanagebackend.dto.ImportErrorVO;
 import com.demo.usermanagebackend.dto.ImportResultVO;
 import com.demo.usermanagebackend.mapper.DirectionMapper;
 import com.demo.usermanagebackend.mapper.QuestionImportLogMapper;
 import com.demo.usermanagebackend.model.Question;
 import com.demo.usermanagebackend.model.QuestionImportLog;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -76,6 +80,9 @@ public class QuestionImportService {
             question.setDirectionId(directionId);
             question.setContent(text(node, "content"));
             question.setCategory(text(node, "category"));
+            question.setQuestionType(text(node, "questionType"));
+            question.setOptions(optionsText(node));
+            question.setCorrectAnswer(text(node, "correctAnswer"));
             question.setReferenceAnswer(emptyIfNull(text(node, "referenceAnswer")));
             question.setScorePoints(emptyIfNull(text(node, "scorePoints")));
             question.setDifficulty(integer(node, "difficulty"));
@@ -122,8 +129,9 @@ public class QuestionImportService {
     }
 
     private String checkRow(Question question) {
-        if (question.getContent() == null || question.getContent().isBlank()) {
-            return "题干不能为空";
+        String typeError = QuestionValidator.validate(question);
+        if (typeError != null) {
+            return typeError;
         }
         if (question.getCategory() != null && question.getCategory().length() > MAX_CATEGORY_LENGTH) {
             return "分类最多 " + MAX_CATEGORY_LENGTH + " 个字";
@@ -136,6 +144,27 @@ public class QuestionImportService {
             return "难度只能是 1（易）/ 2（中）/ 3（难）";
         }
         return null;
+    }
+
+    /**
+     * 兼容两种导入写法：
+     * "options": ["A. 数组", "B. 链表"]  或  "options": "A. 数组\nB. 链表"
+     */
+    private String optionsText(JsonNode node) {
+        JsonNode value = node == null ? null : node.get("options");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (value.isArray()) {
+            ArrayNode array = (ArrayNode) value;
+            try {
+                return objectMapper.writeValueAsString(array);
+            } catch (JsonProcessingException e) {
+                throw BusinessException.badRequest("options 选项格式无法解析");
+            }
+        }
+        String text = value.asText();
+        return text == null ? null : text.trim();
     }
 
     private String text(JsonNode node, String field) {

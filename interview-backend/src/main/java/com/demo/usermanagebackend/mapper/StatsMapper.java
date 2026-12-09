@@ -44,7 +44,7 @@ public interface StatsMapper {
      * 班级学生人数（className 为空则统计全部学生）
      */
     @Select("<script>" +
-            "SELECT COUNT(*) FROM sys_user WHERE role = 2 " +
+            "SELECT COUNT(*) FROM sys_user WHERE role = 2 AND status = 1 " +
             "<if test='className != null and className != \"\"'> AND class_name = #{className} </if>" +
             "</script>")
     int countStudents(@Param("className") String className);
@@ -57,7 +57,7 @@ public interface StatsMapper {
             "FROM interview_session s " +
             "JOIN evaluation e ON e.session_id = s.id " +
             "JOIN sys_user u ON u.id = s.user_id " +
-            "WHERE s.status = 3 " +
+            "WHERE s.status = 3 AND u.status = 1 " +
             "<if test='className != null and className != \"\"'> AND u.class_name = #{className} </if>" +
             "<if test='directionId != null'> AND s.direction_id = #{directionId} </if>" +
             "ORDER BY s.start_time" +
@@ -74,7 +74,7 @@ public interface StatsMapper {
             "JOIN evaluation e ON e.session_id = s.id " +
             "JOIN evaluation_item ei ON ei.evaluation_id = e.id " +
             "JOIN sys_user u ON u.id = s.user_id " +
-            "WHERE s.status = 3 " +
+            "WHERE s.status = 3 AND u.status = 1 " +
             "<if test='className != null and className != \"\"'> AND u.class_name = #{className} </if>" +
             "<if test='directionId != null'> AND s.direction_id = #{directionId} </if>" +
             "GROUP BY ei.dimension" +

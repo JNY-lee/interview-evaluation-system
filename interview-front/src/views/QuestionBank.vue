@@ -28,6 +28,9 @@
       <el-table-column prop="directionName" label="岗位方向" />
       <el-table-column prop="category" label="分类" />
       <el-table-column prop="difficulty" label="难度" />
+      <el-table-column label="题型" width="100">
+        <template #default="scope">{{ typeLabel(scope.row.questionType) }}</template>
+      </el-table-column>
       <el-table-column prop="content" label="题干" />
       <el-table-column label="操作" width="180">
         <template #default="scope">
@@ -59,15 +62,35 @@
         <el-form-item label="难度">
           <el-input-number v-model="editForm.difficulty" :min="1" :max="3" />
         </el-form-item>
-        <el-form-item label="题干">
-          <el-input v-model="editForm.content" type="textarea" />
+        <el-form-item label="题型">
+          <el-select v-model="editForm.questionType" style="width:100%" @change="handleTypeChange">
+            <el-option label="单选题" value="SINGLE_CHOICE" />
+            <el-option label="多选题" value="MULTIPLE_CHOICE" />
+            <el-option label="判断题" value="TRUE_FALSE" />
+            <el-option label="简答题" value="SHORT_ANSWER" />
+          </el-select>
         </el-form-item>
-        <el-form-item label="参考答案">
-          <el-input v-model="editForm.referenceAnswer" type="textarea" />
-        </el-form-item>
-        <el-form-item label="评分要点">
-          <el-input v-model="editForm.scorePoints" placeholder="关键词,关键词" />
-        </el-form-item>
+        <template v-if="isObjectiveType(editForm.questionType)">
+          <el-form-item label="选项">
+            <el-input
+              v-model="editForm.options"
+              type="textarea"
+              :rows="4"
+              placeholder="每行一个选项，例如：&#10;A. 数组&#10;B. 链表"
+            />
+          </el-form-item>
+          <el-form-item label="正确答案">
+            <el-input v-model="editForm.correctAnswer" placeholder="单选填 A；多选填 A,C；判断填 A 或 B" />
+          </el-form-item>
+        </template>
+        <template v-else>
+          <el-form-item label="参考答案">
+            <el-input v-model="editForm.referenceAnswer" type="textarea" />
+          </el-form-item>
+          <el-form-item label="评分要点">
+            <el-input v-model="editForm.scorePoints" placeholder="关键词,关键词" />
+          </el-form-item>
+        </template>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -110,8 +133,10 @@
       <div class="import-tip">
         <p>文件格式：JSON 数组，单次最多 200 条。示例：</p>
         <pre>[{ "content": "题干（必填）", "category": "基础", "difficulty": 2,
-  "referenceAnswer": "参考答案", "scorePoints": "要点1,要点2" }]</pre>
-        <p>content 必填；category 缺省为「综合」，difficulty 缺省为 2；失败行会跳过，不影响其他行。</p>
+  "questionType": "SINGLE_CHOICE", "options": ["A. 数组", "B. 链表"],
+  "correctAnswer": "B" }]</pre>
+        <p>content 必填；questionType 可填 SINGLE_CHOICE / MULTIPLE_CHOICE / TRUE_FALSE / SHORT_ANSWER；
+          简答题用 referenceAnswer + scorePoints，客观题用 options + correctAnswer。</p>
         <el-button link type="primary" @click="downloadTemplate">下载模板</el-button>
       </div>
 
@@ -181,11 +206,52 @@ const emptyForm = () => ({
   directionId: null,
   category: '',
   difficulty: 2,
+  questionType: 'SHORT_ANSWER',
+  options: '',
+  correctAnswer: '',
   content: '',
   referenceAnswer: '',
   scorePoints: ''
 })
 const editForm = ref(emptyForm())
+
+const typeLabel = (type) => {
+  if (type === 'SINGLE_CHOICE') return '单选题'
+  if (type === 'MULTIPLE_CHOICE') return '多选题'
+  if (type === 'TRUE_FALSE') return '判断题'
+  return '简答题'
+}
+
+const isObjectiveType = (type) =>
+  type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE' || type === 'TRUE_FALSE'
+
+const optionsToText = (raw) => {
+  if (!raw) return ''
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return parsed.join('\n')
+  } catch (e) { /* 兼容旧数据：每行一个选项 */ }
+  return raw
+}
+
+const optionsToJson = (text) => {
+  const lines = (text || '')
+    .split('\n')
+    .map(item => item.trim())
+    .filter(Boolean)
+  return JSON.stringify(lines)
+}
+
+const handleTypeChange = (type) => {
+  if (type === 'TRUE_FALSE') {
+    if (!editForm.value.options) editForm.value.options = 'A. 对\nB. 错'
+    if (!['A', 'B'].includes(editForm.value.correctAnswer)) editForm.value.correctAnswer = 'A'
+  }
+  if (type === 'SHORT_ANSWER') {
+    editForm.value.options = ''
+    editForm.value.correctAnswer = ''
+  }
+}
 
 const loadDirection = async () => {
   try {
@@ -231,6 +297,9 @@ const openEditModal = async (row = null) => {
       directionId: detail.directionId,
       category: detail.category,
       difficulty: detail.difficulty,
+      questionType: detail.questionType || 'SHORT_ANSWER',
+      options: optionsToText(detail.options),
+      correctAnswer: detail.correctAnswer || '',
       content: detail.content,
       referenceAnswer: detail.referenceAnswer || '',
       scorePoints: detail.scorePoints || ''
@@ -244,10 +313,16 @@ const openEditModal = async (row = null) => {
 const submitEdit = async () => {
   saving.value = true
   try {
+    const objective = isObjectiveType(editForm.value.questionType)
+    const payload = {
+      ...editForm.value,
+      options: objective ? optionsToJson(editForm.value.options) : '',
+      correctAnswer: objective ? (editForm.value.correctAnswer || '').trim().toUpperCase() : ''
+    }
     if (editForm.value.id) {
-      await request.put(`/questions/${editForm.value.id}`, editForm.value)
+      await request.put(`/questions/${editForm.value.id}`, payload)
     } else {
-      await request.post('/questions', editForm.value)
+      await request.post('/questions', payload)
     }
     ElMessage.success('保存成功')
     dialogVisible.value = false
@@ -376,8 +451,17 @@ const downloadTemplate = () => {
       content: '示例：请介绍一下 HashMap 的底层结构',
       category: '基础',
       difficulty: 2,
+      questionType: 'SHORT_ANSWER',
       referenceAnswer: '数组 + 链表 + 红黑树，扩容与哈希冲突处理……',
       scorePoints: '数组,链表,红黑树,扩容'
+    },
+    {
+      content: '示例：以下哪个是 Java 基本数据类型？',
+      category: '基础',
+      difficulty: 1,
+      questionType: 'SINGLE_CHOICE',
+      options: ['A. String', 'B. int', 'C. ArrayList', 'D. Integer'],
+      correctAnswer: 'B'
     }
   ]
   const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json;charset=utf-8' })

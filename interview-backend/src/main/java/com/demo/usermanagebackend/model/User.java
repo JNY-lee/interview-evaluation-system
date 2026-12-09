@@ -39,6 +39,9 @@ public class User {
     @Schema(description = "角色：1 教师/管理员，2 学生", example = "2")
     private Integer role;
 
+    @Schema(description = "状态：1 在读/正常，0 已毕业/停用", example = "1")
+    private Integer status;
+
     @Schema(description = "班级", example = "26演示软件1班")
     private String className;
 

@@ -17,5 +17,6 @@ public class QuestionVO {
     private String directionName;
     private String category;
     private Integer difficulty;
+    private String questionType;
     private String content;
 }

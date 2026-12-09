@@ -33,6 +33,9 @@ public class AuthService {
         if (user == null || !password.equals(user.getPassword())) {
             throw new IllegalArgumentException("用户名或密码错误");
         }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new IllegalArgumentException("该账号已毕业或已停用，请联系教师");
+        }
         String token = jwtUtil.generateToken(user);
         return new LoginVO(token, user.getId(), user.getUsername(), user.getRealName(),
                 user.getRole(), user.getClassName());

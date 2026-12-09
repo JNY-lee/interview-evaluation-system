@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 /**
  * 面试题目简要信息（不含参考答案，避免泄题）
  */
@@ -18,4 +20,6 @@ public class QuestionBrief {
     private Integer sequenceNo;
     private String content;
     private Integer difficulty;
+    private String questionType;
+    private List<String> options;
 }

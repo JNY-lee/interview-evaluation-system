@@ -18,7 +18,8 @@ public interface QuestionMapper extends BaseMapper<Question> {
      * 不返回参考答案与评分要点。
      */
     @Select("<script>" +
-            "SELECT q.id, q.direction_id, d.name AS direction_name, q.category, q.difficulty, q.content " +
+            "SELECT q.id, q.direction_id, d.name AS direction_name, q.category, q.difficulty, " +
+            "q.question_type, q.content " +
             "FROM question q LEFT JOIN job_direction d ON q.direction_id = d.id " +
             "WHERE 1 = 1 " +
             "<if test='directionId != null'> AND q.direction_id = #{directionId} </if>" +

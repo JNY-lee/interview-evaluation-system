@@ -12,8 +12,7 @@
         clearable
         style="width:220px"
       >
-        <el-option label="26演示软件1班" value="26演示软件1班" />
-        <el-option label="26演示软件2班" value="26演示软件2班" />
+        <el-option v-for="name in classList" :key="name" :label="name" :value="name" />
       </el-select>
       <el-select
         v-model="filters.directionId"
@@ -76,6 +75,7 @@ const DIMENSIONS = ['专业知识', '逻辑思维', '语言表达', '岗位匹�
 
 const filters = ref({ className: '', directionId: null })
 const directionList = ref([])
+const classList = ref(['26演示软件1班', '26演示软件2班'])
 const stat = ref({})
 const radarRef = ref(null)
 const barRef = ref(null)
@@ -94,6 +94,16 @@ const dimensionRows = computed(() =>
 const loadDirections = async () => {
   try {
     directionList.value = (await request.get('/directions')).data || []
+  } catch (e) { /* 拦截器已提示 */ }
+}
+
+// 班级下拉不再写死，按当前在读学生动态取
+const loadClasses = async () => {
+  try {
+    const res = await request.get('/users/classes')
+    if (Array.isArray(res.data) && res.data.length) {
+      classList.value = res.data
+    }
   } catch (e) { /* 拦截器已提示 */ }
 }
 
@@ -170,6 +180,7 @@ const handleResize = () => {
 
 onMounted(() => {
   loadDirections()
+  loadClasses()
   loadStat()
   window.addEventListener('resize', handleResize)
 })

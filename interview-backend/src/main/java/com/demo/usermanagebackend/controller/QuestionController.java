@@ -1,6 +1,7 @@
 package com.demo.usermanagebackend.controller;
 
 import com.demo.usermanagebackend.common.PageResult;
+import com.demo.usermanagebackend.common.QuestionValidator;
 import com.demo.usermanagebackend.common.Result;
 import com.demo.usermanagebackend.dto.ImportResultVO;
 import com.demo.usermanagebackend.dto.QuestionVO;
@@ -183,12 +184,6 @@ public class QuestionController {
     }
 
     private String validate(Question question) {
-        if (question.getDirectionId() == null) {
-            return "岗位方向不能为空";
-        }
-        if (question.getContent() == null || question.getContent().isBlank()) {
-            return "题干不能为空";
-        }
-        return null;
+        return QuestionValidator.validate(question);
     }
 }

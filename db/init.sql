@@ -1,7 +1,7 @@
 -- ============================================================
 -- 课题五：智能模拟面试评测系统  初始化脚本
 -- 用法：mysql -u root -p < init.sql
--- 说明：一键建库 + 9 张表 + 种子数据（4 岗位 × 10 题 + 7 账号 + 2 条历史记录）
+-- 说明：一键建库 + 10 张表 + 种子数据（4 岗位 × 10 题 + 9 道客观题 + 7 账号 + 2 条历史记录）
 -- ============================================================
 
 SET NAMES utf8mb4;
@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS question_import_log;
 DROP TABLE IF EXISTS evaluation_item;
 DROP TABLE IF EXISTS evaluation;
 DROP TABLE IF EXISTS interview_answer;
+DROP TABLE IF EXISTS interview_session_question;
 DROP TABLE IF EXISTS interview_session;
 DROP TABLE IF EXISTS question_followup;
 DROP TABLE IF EXISTS question;
@@ -28,6 +29,7 @@ CREATE TABLE sys_user (
   password    VARCHAR(100) NOT NULL COMMENT '密码（课程项目明文，生产应用 BCrypt）',
   real_name   VARCHAR(50)  NOT NULL COMMENT '姓名',
   role        TINYINT      NOT NULL DEFAULT 2 COMMENT '角色：1教师/管理员，2学生',
+  status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1在读 0已毕业/停用',
   class_name  VARCHAR(50)  DEFAULT NULL COMMENT '班级',
   created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -52,6 +54,9 @@ CREATE TABLE question (
   direction_id     BIGINT       NOT NULL COMMENT '所属岗位方向',
   category         VARCHAR(30)  NOT NULL COMMENT '题目分类，如 基础/进阶/场景',
   difficulty       TINYINT      NOT NULL DEFAULT 2 COMMENT '难度：1易 2中 3难',
+  question_type    VARCHAR(20)  NOT NULL DEFAULT 'SHORT_ANSWER' COMMENT '题型：SINGLE_CHOICE/MULTIPLE_CHOICE/TRUE_FALSE/SHORT_ANSWER',
+  options          TEXT         DEFAULT NULL COMMENT '选择题选项，JSON 数组字符串',
+  correct_answer   VARCHAR(255) DEFAULT NULL COMMENT '客观题正确答案，如 A / A,C',
   content          TEXT         NOT NULL COMMENT '题干',
   reference_answer TEXT         NOT NULL COMMENT '参考答案',
   score_points     VARCHAR(255) NOT NULL COMMENT '评分要点（关键词，逗号分隔）',
@@ -88,6 +93,21 @@ CREATE TABLE interview_session (
   CONSTRAINT fk_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id),
   CONSTRAINT fk_session_direction FOREIGN KEY (direction_id) REFERENCES job_direction (id)
 ) ENGINE=InnoDB COMMENT='面试会话表';
+
+-- 5.1 每场面试的题目计划（自适应出题）
+CREATE TABLE interview_session_question (
+  id                BIGINT    NOT NULL AUTO_INCREMENT COMMENT '主键',
+  session_id        BIGINT    NOT NULL COMMENT '所属面试会话',
+  question_id       BIGINT    NOT NULL COMMENT '题目',
+  sequence_no       INT       NOT NULL COMMENT '本场第几题（从 1 开始）',
+  target_difficulty TINYINT   DEFAULT NULL COMMENT '选题时目标难度',
+  created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_session_seq (session_id, sequence_no),
+  KEY idx_sq_session (session_id),
+  CONSTRAINT fk_sq_session FOREIGN KEY (session_id) REFERENCES interview_session (id),
+  CONSTRAINT fk_sq_question FOREIGN KEY (question_id) REFERENCES question (id)
+) ENGINE=InnoDB COMMENT='每场面试的题目计划';
 
 -- 6. 逐题作答
 CREATE TABLE interview_answer (
@@ -289,6 +309,36 @@ INSERT INTO question (direction_id, category, difficulty, content, reference_ans
 (4, '综合', 2, '数据仓库为什么要分层？ODS、DWD、DWS、ADS 各做什么？',
  '分层为了职责清晰、复用和可追溯：ODS 贴源存放原始数据；DWD 做清洗、去重、维度关联形成明细；DWS 按主题做轻度汇总；ADS 面向报表与接口输出。分层避免重复计算，问题也能回溯到源头。',
  'ODS,DWD,DWS,ADS,清洗,汇总,复用');
+
+-- 客观题种子（单选/多选/判断），用于演示多题型与自适应出题
+INSERT INTO question (direction_id, category, difficulty, content, reference_answer, score_points, question_type, options, correct_answer) VALUES
+(1, '基础', 1, 'Java 中下列哪个是基本数据类型？',
+ '正确答案：B。int 是基本数据类型，String、ArrayList、Integer 都是引用类型。', '', 'SINGLE_CHOICE',
+ '["A. String","B. int","C. ArrayList","D. Integer"]', 'B'),
+(1, '进阶', 2, '以下哪些属于 Spring 框架的核心能力？',
+ '正确答案：A、B、C。IOC、AOP、自动装配都是 Spring 核心能力，前端路由不属于后端框架。', '', 'MULTIPLE_CHOICE',
+ '["A. IOC","B. AOP","C. 自动装配","D. 前端路由"]', 'A,B,C'),
+(1, '基础', 2, 'HashMap 是线程安全的。',
+ '正确答案：B（错）。HashMap 非线程安全，多线程并发写可能覆盖数据；可用 ConcurrentHashMap。', '', 'TRUE_FALSE',
+ '["A. 对","B. 错"]', 'B'),
+(2, '基础', 2, '以下哪个不是 JavaScript 的基本数据类型？',
+ '正确答案：C。数组属于 Object 引用类型，其余 number/string/boolean 是基本类型。', '', 'SINGLE_CHOICE',
+ '["A. number","B. string","C. array","D. boolean"]', 'C'),
+(2, '进阶', 3, '以下哪些属于 Vue3 的响应式能力？',
+ '正确答案：A、B、C。Proxy 代理、依赖收集、监听新增/删除属性都属于 Vue3 响应式；defineProperty 是 Vue2 的方案。', '', 'MULTIPLE_CHOICE',
+ '["A. Proxy 代理","B. 依赖收集","C. 监听新增/删除属性","D. defineProperty"]', 'A,B,C'),
+(3, '基础', 2, '边界值分析只需要测试边界上的一个点。',
+ '正确答案：B（错）。边界值通常取边界本身及边界上下各一个点，缺陷更容易集中在边界附近。', '', 'TRUE_FALSE',
+ '["A. 对","B. 错"]', 'B'),
+(3, '基础', 1, '一条测试用例中，最关键的组成部分是？',
+ '正确答案：C。预期结果是判断用例通过/失败的核心，其余是执行条件与过程。', '', 'SINGLE_CHOICE',
+ '["A. 用例编号","B. 测试步骤","C. 预期结果","D. 所属模块"]', 'C'),
+(4, '基础', 3, '以下哪些属于 Hadoop 生态组件？',
+ '正确答案：A、B、C。HDFS、MapReduce、YARN 都属于 Hadoop 生态；Vue 是前端框架。', '', 'MULTIPLE_CHOICE',
+ '["A. HDFS","B. MapReduce","C. YARN","D. Vue"]', 'A,B,C'),
+(4, '进阶', 2, 'Spark 的转换算子是惰性的，遇到行动算子才会真正计算。',
+ '正确答案：A（对）。转换算子只记录血缘，遇到 collect/count 等行动算子才触发作业执行。', '', 'TRUE_FALSE',
+ '["A. 对","B. 错"]', 'A');
 
 -- 追问链示例（有代表性的 6 条）
 INSERT INTO question_followup (question_id, trigger_keyword, followup_content) VALUES

@@ -2,6 +2,8 @@ package com.demo.usermanagebackend.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.demo.usermanagebackend.common.BusinessException;
+import com.demo.usermanagebackend.common.QuestionType;
+import com.demo.usermanagebackend.common.QuestionValidator;
 import com.demo.usermanagebackend.dto.KeyIssueVO;
 import com.demo.usermanagebackend.dto.ReportItemVO;
 import com.demo.usermanagebackend.dto.ReportVO;
@@ -9,10 +11,12 @@ import com.demo.usermanagebackend.mapper.EvaluationItemMapper;
 import com.demo.usermanagebackend.mapper.EvaluationMapper;
 import com.demo.usermanagebackend.mapper.InterviewAnswerMapper;
 import com.demo.usermanagebackend.mapper.InterviewMapper;
+import com.demo.usermanagebackend.mapper.InterviewSessionQuestionMapper;
 import com.demo.usermanagebackend.model.Evaluation;
 import com.demo.usermanagebackend.model.EvaluationItem;
 import com.demo.usermanagebackend.model.InterviewAnswer;
 import com.demo.usermanagebackend.model.InterviewSession;
+import com.demo.usermanagebackend.model.InterviewSessionQuestion;
 import com.demo.usermanagebackend.model.Question;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -76,6 +80,9 @@ public class EvaluationService {
     @Autowired
     private EvaluationItemMapper evaluationItemMapper;
 
+    @Autowired
+    private InterviewSessionQuestionMapper sessionQuestionMapper;
+
     /**
      * 给一场会话打分：写 evaluation + evaluation_item，并把会话置为「已评分」
      * 重复调用会覆盖旧结果（同一答案两次评测结果完全一致）
@@ -88,7 +95,8 @@ public class EvaluationService {
                 .collect(Collectors.toMap(Question::getId, q -> q, (a, b) -> a));
 
         int answered = answers.size();
-        int totalQuestions = Math.max(questions.size(), answered);
+        int planned = plannedQuestionCount(session.getId());
+        int totalQuestions = planned > 0 ? Math.max(planned, answered) : Math.min(10, Math.max(questions.size(), answered));
 
         double sumKeyword = 0;
         double sumLength = 0;
@@ -302,6 +310,37 @@ public class EvaluationService {
                 .orderByAsc(InterviewAnswer::getSequenceNo));
     }
 
+    private int plannedQuestionCount(Long sessionId) {
+        Long count = sessionQuestionMapper.selectCount(new LambdaQueryWrapper<InterviewSessionQuestion>()
+                .eq(InterviewSessionQuestion::getSessionId, sessionId));
+        return count == null ? 0 : count.intValue();
+    }
+
+    /**
+     * 单题质量，0~1。面试流程的自适应出题会调用它决定下一题难度。
+     */
+    public double questionQuality(Question question, String answerText) {
+        return metric(question, answerText).quality;
+    }
+
+    /**
+     * 某场会话的五维得分，供下一轮出题识别薄弱维度。
+     */
+    public Map<String, BigDecimal> dimensionScores(Long sessionId) {
+        Map<String, BigDecimal> scores = new LinkedHashMap<>();
+        Evaluation evaluation = findBySession(sessionId);
+        if (evaluation == null) {
+            return scores;
+        }
+        List<EvaluationItem> items = evaluationItemMapper.selectList(
+                new LambdaQueryWrapper<EvaluationItem>()
+                        .eq(EvaluationItem::getEvaluationId, evaluation.getId()));
+        for (EvaluationItem item : items) {
+            scores.put(item.getDimension(), item.getScore());
+        }
+        return scores;
+    }
+
     private Evaluation findBySession(Long sessionId) {
         return evaluationMapper.selectOne(new LambdaQueryWrapper<Evaluation>()
                 .eq(Evaluation::getSessionId, sessionId)
@@ -327,8 +366,18 @@ public class EvaluationService {
             if (metric.keywordRate >= 0.5) {
                 continue;
             }
-            String issue = truncate(question.getContent(), 26) + "："
-                    + (metric.totalKeywords == 0 ? "回答过于简略" : "评分要点未覆盖");
+            String reason;
+            if (QuestionType.isObjective(QuestionType.normalize(question.getQuestionType()))) {
+                reason = "客观题答案错误";
+            } else if (metric.totalKeywords == 0) {
+                reason = "回答过于简略，缺少可评分的要点";
+            } else if (metric.hitKeywords == 0) {
+                reason = "没有答到关键得分点（0/" + metric.totalKeywords + "）";
+            } else {
+                reason = "漏掉部分关键得分点（命中 "
+                        + metric.hitKeywords + "/" + metric.totalKeywords + "）";
+            }
+            String issue = truncate(question.getContent(), 26) + "：" + reason;
             issues.add(new KeyIssueVO(question.getId(), issue, round1(metric.quality * FULL_SCORE)));
         }
 
@@ -343,8 +392,20 @@ public class EvaluationService {
      */
     private Metric metric(Question question, String answerText) {
         String text = answerText == null ? "" : answerText;
-        String normalized = text.toLowerCase();
         int charCount = text.replaceAll("\\s", "").length();
+
+        String type = QuestionType.normalize(question == null ? null : question.getQuestionType());
+        if (QuestionType.isObjective(type)) {
+            boolean correct = isObjectiveCorrect(question, text);
+            double rate = correct ? 1.0 : 0.0;
+            double lengthRate = correct ? 1.0 : 0.20;
+            double structureRate = correct ? 1.0 : 0.20;
+            double quality = correct ? 1.0 : 0.0;
+            return new Metric(rate, lengthRate, structureRate, quality, charCount,
+                    correct ? 1 : 0, 1);
+        }
+
+        String normalized = text.toLowerCase();
 
         List<String> keywords = splitKeywords(question == null ? null : question.getScorePoints());
         int hit = 0;
@@ -359,6 +420,39 @@ public class EvaluationService {
         double structureRate = structureRate(text, charCount);
         double quality = 0.60 * keywordRate + 0.25 * lengthRate + 0.15 * structureRate;
         return new Metric(keywordRate, lengthRate, structureRate, quality, charCount, hit, keywords.size());
+    }
+
+    /**
+     * 客观题判分：单选/判断按字母完全相等；多选按集合完全相等（顺序无所谓，不支持漏选得分）。
+     */
+    private boolean isObjectiveCorrect(Question question, String answerText) {
+        if (question == null || question.getCorrectAnswer() == null
+                || question.getCorrectAnswer().isBlank()) {
+            return false;
+        }
+        String expected = QuestionValidator.normalizeAnswer(question.getCorrectAnswer());
+        String actual = QuestionValidator.normalizeAnswer(answerText);
+        if (expected.isEmpty() || actual.isEmpty()) {
+            return false;
+        }
+        if (!expected.contains(",") && !actual.contains(",")) {
+            return expected.equals(actual);
+        }
+        List<String> expectedParts = new ArrayList<>();
+        for (String part : expected.split(",")) {
+            if (!part.isEmpty() && !expectedParts.contains(part)) {
+                expectedParts.add(part);
+            }
+        }
+        List<String> actualParts = new ArrayList<>();
+        for (String part : actual.split(",")) {
+            if (!part.isEmpty() && !actualParts.contains(part)) {
+                actualParts.add(part);
+            }
+        }
+        expectedParts.sort(String::compareTo);
+        actualParts.sort(String::compareTo);
+        return expectedParts.equals(actualParts);
     }
 
     private List<String> splitKeywords(String scorePoints) {

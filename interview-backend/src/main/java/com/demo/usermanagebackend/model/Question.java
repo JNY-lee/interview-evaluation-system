@@ -28,6 +28,15 @@ public class Question {
     @Schema(description = "难度：1 易 2 中 3 难", example = "2")
     private Integer difficulty;
 
+    @Schema(description = "题型：SINGLE_CHOICE/MULTIPLE_CHOICE/TRUE_FALSE/SHORT_ANSWER", example = "SINGLE_CHOICE")
+    private String questionType;
+
+    @Schema(description = "选择题选项，JSON 数组字符串", example = "[\"A. 数组\",\"B. 链表\"]")
+    private String options;
+
+    @Schema(description = "客观题正确答案，如 A / A,C / T", example = "A")
+    private String correctAnswer;
+
     @Schema(description = "题干")
     private String content;
 

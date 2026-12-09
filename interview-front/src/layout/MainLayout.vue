@@ -24,6 +24,10 @@
             <el-icon><Collection /></el-icon>
             <span>题库管理</span>
           </el-menu-item>
+          <el-menu-item index="/students">
+            <el-icon><UserFilled /></el-icon>
+            <span>学生管理</span>
+          </el-menu-item>
           <el-menu-item index="/class-report">
             <el-icon><DataAnalysis /></el-icon>
             <span>班级统计</span>
@@ -71,7 +75,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { ElMessage } from 'element-plus'
 import {
-  HomeFilled, Collection, DataAnalysis, Microphone, Document, SwitchButton
+  HomeFilled, Collection, DataAnalysis, Microphone, Document, SwitchButton, UserFilled
 } from '@element-plus/icons-vue'
 
 const route = useRoute()

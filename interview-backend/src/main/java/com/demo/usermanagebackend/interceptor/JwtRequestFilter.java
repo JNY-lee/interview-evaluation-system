@@ -1,5 +1,7 @@
 package com.demo.usermanagebackend.interceptor;
 
+import com.demo.usermanagebackend.mapper.UserMapper;
+import com.demo.usermanagebackend.model.User;
 import com.demo.usermanagebackend.util.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,6 +17,9 @@ public class JwtRequestFilter implements HandlerInterceptor {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private UserMapper userMapper;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -43,6 +48,13 @@ public class JwtRequestFilter implements HandlerInterceptor {
 
         // 4. 用户名解析成功且 Token 有效才放行，否则返回 401
         if (username != null && jwtUtil.validateToken(jwt)) {
+            User user = userMapper.selectByUsername(username);
+            if (user == null || (user.getStatus() != null && user.getStatus() == 0)) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":401,\"message\":\"该账号已毕业或已停用，请联系教师\",\"data\":null}");
+                return false;
+            }
             // 把当前用户信息放进 request，Controller 用 @RequestAttribute 取
             request.setAttribute("currentUsername", username);
             request.setAttribute("currentRole", role);

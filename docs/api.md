@@ -1,5 +1,6 @@
-# 智能模拟面试评测系统 · 接口契约 v1
+# 智能模拟面试评测系统 · 接口契约 v2
 
+> 二期增量：多题型（单选/多选/判断/简答）、自适应出题、跨轮出题、学生管理与毕业状态。
 > 前后端共同遵守。字段改名必须先改本文件、群里通知、同一天两端一起改。
 > 后端地址：`http://localhost:8080`，前端代理规则：`/api → http://localhost:8080`
 
@@ -23,6 +24,7 @@
 
 **鉴权**：除登录外，所有接口需带 `Authorization: Bearer <token>`。
 **角色**：`role=1` 教师/管理员，`role=2` 学生。
+**账号状态**：`sys_user.status=1` 在读，`0` 已毕业/停用。毕业账号登录返回 401「该账号已毕业或已停用，请联系教师」；旧 Token 访问受保护接口也会被拦截。
 **分页返回**
 
 ```json
@@ -70,8 +72,16 @@
 | 项 | 内容 |
 |---|---|
 | 入参 | query：`directionId`（可空）、`difficulty`（可空）、`keyword`（可空）、`pageNum=1`、`pageSize=10` |
-| 返回 | 分页对象，`records` 每项：`id,directionId,directionName,category,difficulty,content` |
+| 返回 | 分页对象，`records` 每项：`id,directionId,directionName,category,difficulty,questionType,content` |
 | 权限 | 教师 |
+
+**题型字段**
+
+| 字段 | 说明 |
+|---|---|
+| `questionType` | `SINGLE_CHOICE` 单选 / `MULTIPLE_CHOICE` 多选 / `TRUE_FALSE` 判断 / `SHORT_ANSWER` 简答 |
+| `options` | 客观题选项，JSON 数组字符串，如 `["A. IOC","B. AOP"]`；简答题为空 |
+| `correctAnswer` | 客观题答案，字母表示：单选 `A`、多选 `A,C`、判断 `A/B`（A=对，B=错） |
 
 ### 6. GET /api/questions/{id}
 | 项 | 内容 |
@@ -83,8 +93,9 @@
 ### 7. POST /api/questions （教师）
 | 项 | 内容 |
 |---|---|
-| 入参 | `{"directionId":1,"category":"基础","difficulty":2,"content":"...","referenceAnswer":"...","scorePoints":"关键词,关键词"}` |
+| 入参 | `{"directionId":1,"category":"基础","difficulty":2,"questionType":"SINGLE_CHOICE","options":["A. 数组","B. 链表"],"correctAnswer":"B","content":"...","referenceAnswer":"...","scorePoints":"关键词,关键词"}` |
 | 返回 | 201 + 新增对象 |
+| 说明 | 简答题只填 `referenceAnswer/scorePoints`；客观题必须填 `options/correctAnswer`，判断题 options 可省略，后端默认 A. 对 / B. 错 |
 
 ### 8. PUT /api/questions/{id} （教师）
 | 项 | 内容 |
@@ -101,8 +112,8 @@
 | 项 | 内容 |
 |---|---|
 | 入参 | multipart：`file`（**仅 JSON**，≤5MB，单次 ≤200 条）、`directionId`（导入到该方向） |
-| JSON 结构 | 顶层为数组：`[{"content":"题干","category":"基础","difficulty":2,"referenceAnswer":"...","scorePoints":"a,b"}]`；也接受 `{"questions":[...]}` |
-| 逐行校验 | `content` 必填；`category` 缺省「综合」、最长 30 字；`difficulty` 只能 1/2/3，缺省 2；`scorePoints` 最长 255 字；失败行跳过，不影响其他行 |
+| JSON 结构 | 顶层为数组：`[{"content":"题干","category":"基础","difficulty":2,"questionType":"SHORT_ANSWER","referenceAnswer":"...","scorePoints":"a,b"}]`；也接受 `{"questions":[...]}` |
+| 逐行校验 | `content` 必填；`category` 缺省「综合」、最长 30 字；`difficulty` 只能 1/2/3，缺省 2；客观题 `options` 支持数组或文本，`correctAnswer` 必须能解析为选项字母；简答题 `scorePoints` 最长 255 字；失败行跳过，不影响其他行 |
 | 返回 | `{"imported":12,"failed":1,"failedRows":[3],"errors":[{"row":3,"reason":"题干不能为空"}]}`；同时写 `question_import_log`（操作人、文件名、成功条数） |
 | 错误码 | 400 文件为空/非 .json/JSON 解析失败/方向不存在/超过 200 条；401 未登录；403 非教师 |
 
@@ -114,22 +125,23 @@
 | 项 | 内容 |
 |---|---|
 | 入参 | `{"directionId":1,"roundNo":1}` |
-| 返回 | `{"sessionId":5,"totalQuestions":10,"firstQuestion":{"id":1,"sequenceNo":1,"content":"...","difficulty":1}}` |
-| 说明 | 会话 `status=1`（进行中），按难度从低到高抽题 |
+| 返回 | `{"sessionId":5,"totalQuestions":10,"firstQuestion":{"id":1,"sequenceNo":1,"content":"...","difficulty":1,"questionType":"SHORT_ANSWER","options":[]}}` |
+| 说明 | 会话 `status=1`（进行中）。第 1 轮按方向题库抽题；第 2 轮起读取同一学生、同方向、上一轮已评分会话的总分与最弱维度：总分 <60 从难度 1 起、60–79 从难度 2 起、≥80 从难度 3 起；最弱是「专业知识/岗位匹配」优先客观题，是「语言表达/逻辑思维」优先简答且难度不超过 2，是「应变能力」难度至少 2 |
 
 ### 12. GET /api/interviews/{sessionId}/next?currentSeq=1
 | 项 | 内容 |
 |---|---|
 | 入参 | 路径 sessionId；query 当前题序号 |
-| 返回 | `{"question":{"id":2,"sequenceNo":2,"content":"..."},"isLast":false}` |
+| 返回 | `{"question":{"id":2,"sequenceNo":2,"content":"...","difficulty":2,"questionType":"SINGLE_CHOICE","options":["A. ...","B. ..."]},"isLast":false}` |
 | 错误 | 404 会话不存在；400 会话已结束 |
+| 说明 | 下一题优先读本场题目计划；计划不存在时按上一题答题质量即时调整目标难度，避免旧会话打不开 |
 
 ### 13. POST /api/interviews/{sessionId}/answer
 | 项 | 内容 |
 |---|---|
-| 入参 | `{"questionId":1,"answerText":"...","sequenceNo":1,"answerSeconds":85}` |
+| 入参 | `{"questionId":1,"answerText":"...","sequenceNo":1,"answerSeconds":85}`；客观题 `answerText` 直接填字母，如 `B` 或 `A,C` |
 | 返回 | `{"saved":true,"followUp":{"content":"那你知道链表转红黑树的条件吗？"},"nextQuestionId":2}` |
-| 说明 | 命中追问关键词才返回 `followUp`，否则为 null |
+| 说明 | 命中追问关键词才返回 `followUp`，否则为 null。每答完一题用单题质量决定下一题难度：质量 ≥0.75 升一档，≤0.45 降一档，否则保持；每场最多 10 题 |
 
 ### 14. POST /api/interviews/{sessionId}/finish
 | 项 | 内容 |
@@ -198,14 +210,47 @@
 
 ---
 
+## 六、学生管理（4 条，教师）
+
+### 21. GET /api/users/page
+| 项 | 内容 |
+|---|---|
+| 入参 | query：`keyword`（登录名/姓名，可空）、`className`（可空）、`status`（1 在读 / 0 毕业，可空）、`pageNum=1`、`pageSize=10` |
+| 返回 | 分页对象，`records` 每项：`id,username,realName,className,status,createdAt` |
+| 权限 | 教师 |
+
+### 22. POST /api/users
+| 项 | 内容 |
+|---|---|
+| 入参 | `{"username":"student06","password":"123456","realName":"新同学","className":"26演示软件1班"}` |
+| 校验 | `username` 3–50 位字母/数字/下划线且唯一；`password` 6–100 位；`realName` 必填；班级可空；只能创建 `role=2` 学生 |
+| 返回 | 新增学生对象（含 `status=1`） |
+| 错误 | 400 参数不合法；409 登录名重复；403 非教师 |
+
+### 23. PUT /api/users/{id}/status?status=1|0
+| 项 | 内容 |
+|---|---|
+| 入参 | 路径 id；query `status`：1 恢复在读 / 0 毕业或停用 |
+| 返回 | 更新后的学生对象 |
+| 说明 | 毕业学生不能登录；JWT 拦截器每次受保护请求会复查状态；班级统计人数/均分只统计 `status=1` |
+
+### 24. GET /api/users/classes
+| 项 | 内容 |
+|---|---|
+| 入参 | 无 |
+| 返回 | `["26演示软件1班","26演示软件2班"]`，只返回当前在读学生的班级 |
+| 用途 | 班级统计页班级下拉、学生管理筛选 |
+
+---
+
 ## 前端对接约定
 
 | 场景 | 约定 |
 |---|---|
 | Token 存放 | `localStorage.setItem('token', token)`；登录后同时存 `role` |
 | 401 处理 | 清 token，跳 `/#/login` |
-| 路由 | `/#/login`、`/#/home`、`/#/questions`、`/#/interview`、`/#/report/:sessionId`、`/#/history`、`/#/stats` |
-| 角色菜单 | 教师：题库管理、班级统计；学生：开始面试、我的记录 |
+| 路由 | `/#/login`、`/#/home`、`/#/interview`、`/#/history`、`/#/report/:sessionId`、`/#/question-bank`、`/#/students`、`/#/class-report` |
+| 角色菜单 | 教师：题库管理、学生管理、班级统计；学生：开始面试、我的记录 |
 | 图表 | 雷达图/折线图用 ECharts，数据直接取接口返回 |
 
 ## 变更记录
@@ -214,3 +259,4 @@
 |---|---|---|
 | 2026-11-24 | 初稿，20 条 | 林知远 |
 | 2026-11-26 | 第 14 条 `finish` 改为自动评分（status=3）；实现第 16 条报告、第 17 条历史、第 15 条详情 | 林知远 |
+| 2026-12-07 | v2：题型字段/客观题判分、自适应出题、跨轮策略、学生管理 4 条（21–24）、毕业状态拦截 | 林知远 |

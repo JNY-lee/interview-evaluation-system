@@ -26,6 +26,12 @@ const routes = [
         meta: { title: '题库管理', role: 1 }
       },
       {
+        path: 'students',
+        name: 'StudentManage',
+        component: () => import('@/views/StudentManage.vue'),
+        meta: { title: '学生管理', role: 1 }
+      },
+      {
         path: 'class-report',
         name: 'ClassReport',
         component: () => import('@/views/ClassReport.vue'),

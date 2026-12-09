@@ -1,22 +1,26 @@
 <template>
 <div class="interview-page">
   <h2>模拟面试</h2>
-  <el-select v-model="selectedDirection" placeholder="选择岗位方向" :disabled="!!sessionId">
-    <el-option v-for="d in dirList" :key="d.id" :label="d.name" :value="d.id" />
-  </el-select>
-  <el-select v-model="selectedRound" placeholder="选择轮次" style="width:130px;margin-left:10px" :disabled="!!sessionId">
-    <el-option label="第 1 轮" :value="1" />
-    <el-option label="第 2 轮" :value="2" />
-  </el-select>
-  <el-button
-    type="primary"
-    style="margin-left:10px"
-    @click="startInterview"
-    :disabled="!selectedDirection || !!sessionId"
-  >开始面试</el-button>
+  <div class="start-bar">
+    <el-select v-model="selectedDirection" placeholder="选择岗位方向" :disabled="!!sessionId" @change="handleDirectionChange">
+      <el-option v-for="d in dirList" :key="d.id" :label="d.name" :value="d.id" />
+    </el-select>
+    <el-select v-model="selectedRound" placeholder="选择轮次" style="width:130px;margin-left:10px" :disabled="!!sessionId">
+      <el-option v-for="n in roundCount" :key="n" :label="`第 ${n} 轮`" :value="n" />
+    </el-select>
+    <el-button
+      type="primary"
+      style="margin-left:10px"
+      @click="startInterview"
+      :disabled="!selectedDirection || !!sessionId"
+    >开始面试</el-button>
+  </div>
 
   <div v-if="curQuestion" class="q-block">
-    <div class="round-hint">当前为第 {{ selectedRound }} 轮面试</div>
+    <div class="round-hint">
+      当前为第 {{ selectedRound }} 轮面试
+      <span class="type-hint">题型：{{ currentTypeLabel }}　难度：{{ difficultyLabel }}</span>
+    </div>
     <div class="progress-line">
       <el-progress :percentage="progressPercent" :stroke-width="10" style="flex:1" />
       <span class="remain">剩余 {{ remainCount }} 题</span>
@@ -28,9 +32,49 @@
       <el-alert :title="'追问：' + (followUp.content || '')" type="warning" :closable="false" />
     </div>
 
-    <el-input v-model="answerText" type="textarea" rows="6" placeholder="在此输入你的回答" :disabled="!!followUp" />
+    <template v-if="isShort">
+      <el-input
+        v-model="shortText"
+        type="textarea"
+        rows="6"
+        placeholder="在此输入你的回答"
+        :disabled="!!followUp"
+      />
+      <div class="word-count">{{ shortText.length }} 字</div>
+    </template>
 
-    <div class="word-count">{{ answerText.length }} 字</div>
+    <template v-else>
+      <div class="choice-box">
+        <el-radio-group
+          v-if="isSingle || isJudge"
+          v-model="selectedSingle"
+          class="choice-group"
+          :disabled="!!followUp"
+        >
+          <el-radio
+            v-for="(opt, index) in curQuestion.options"
+            :key="index"
+            :label="letter(index)"
+            class="choice-item"
+          >{{ opt }}</el-radio>
+        </el-radio-group>
+
+        <el-checkbox-group
+          v-else-if="isMultiple"
+          v-model="selectedMulti"
+          class="choice-group"
+          :disabled="!!followUp"
+        >
+          <el-checkbox
+            v-for="(opt, index) in curQuestion.options"
+            :key="index"
+            :label="letter(index)"
+            class="choice-item"
+          >{{ opt }}</el-checkbox>
+        </el-checkbox-group>
+      </div>
+      <div class="choice-tip">{{ isMultiple ? '多选题：选完所有正确选项后提交' : '选择你认为正确的选项' }}</div>
+    </template>
 
     <el-button v-if="!followUp" style="margin-top:10px" type="primary" :loading="submitting" :disabled="generating" @click="submitAnswer">
       提交答案
@@ -59,15 +103,47 @@ const selectedDirection = ref(null)
 const selectedRound = ref(1)
 const sessionId = ref(null)
 const totalQuestions = ref(0)
+const answeredCount = ref(0)
 const curQuestion = ref(null)
-const answerText = ref('')
+const shortText = ref('')
+const selectedSingle = ref('')
+const selectedMulti = ref([])
 const followUp = ref(null)
 const submitting = ref(false)
 const generating = ref(false)
 
 let questionStartTime = 0
 
-// 进度 / 剩余题数：totalQuestions 来自 api.md #11 的 start 返回
+const roundCount = computed(() => {
+  const current = dirList.value.find(item => item.id === selectedDirection.value)
+  return current && current.roundCount ? current.roundCount : 2
+})
+
+const isShort = computed(() => curQuestion.value?.questionType === 'SHORT_ANSWER')
+const isMultiple = computed(() => curQuestion.value?.questionType === 'MULTIPLE_CHOICE')
+const isJudge = computed(() => curQuestion.value?.questionType === 'TRUE_FALSE')
+const isSingle = computed(() => curQuestion.value?.questionType === 'SINGLE_CHOICE')
+
+const currentTypeLabel = computed(() => {
+  if (isShort.value) return '简答题'
+  if (isMultiple.value) return '多选题'
+  if (isJudge.value) return '判断题'
+  return '单选题'
+})
+
+const difficultyLabel = computed(() => {
+  const value = curQuestion.value?.difficulty
+  if (value === 1) return '简单'
+  if (value === 3) return '困难'
+  return '中等'
+})
+
+const answerText = computed(() => {
+  if (isShort.value) return shortText.value
+  if (isMultiple.value) return selectedMulti.value.slice().sort().join(',')
+  return selectedSingle.value
+})
+
 const progressPercent = computed(() => {
   if (!totalQuestions.value) return 0
   const seq = curQuestion.value?.sequenceNo || 0
@@ -77,6 +153,8 @@ const remainCount = computed(() =>
   Math.max(0, totalQuestions.value - (curQuestion.value?.sequenceNo || 0))
 )
 
+const letter = (index) => String.fromCharCode(65 + index)
+
 const loadDir = async () => {
   try {
     const res = await request.get('/directions')
@@ -84,7 +162,20 @@ const loadDir = async () => {
   } catch (e) { /* 拦截器已提示 */ }
 }
 
-// api.md #11 POST /interviews/start
+const handleDirectionChange = () => {
+  if (selectedRound.value > roundCount.value) {
+    selectedRound.value = 1
+  }
+}
+
+const resetAnswer = () => {
+  shortText.value = ''
+  selectedSingle.value = ''
+  selectedMulti.value = []
+  followUp.value = null
+  questionStartTime = Date.now()
+}
+
 const startInterview = async () => {
   try {
     const res = await request.post('/interviews/start', {
@@ -93,55 +184,49 @@ const startInterview = async () => {
     })
     sessionId.value = res.data.sessionId
     totalQuestions.value = res.data.totalQuestions || 0
+    answeredCount.value = 0
     curQuestion.value = res.data.firstQuestion
-    answerText.value = ''
-    followUp.value = null
-    questionStartTime = Date.now()
+    resetAnswer()
   } catch (e) { /* 拦截器已提示 */ }
 }
 
-// api.md #13 answer + #12 next
 const submitAnswer = async () => {
-  if (!answerText.value.trim() || submitting.value) return
+  const text = answerText.value
+  if (!text || !text.trim() || submitting.value) {
+    ElMessage.warning('请先作答')
+    return
+  }
   submitting.value = true
   try {
     const answerSeconds = Math.max(1, Math.round((Date.now() - questionStartTime) / 1000))
-
     const resAnswer = await request.post(`/interviews/${sessionId.value}/answer`, {
       questionId: curQuestion.value.id,
       sequenceNo: curQuestion.value.sequenceNo,
-      answerText: answerText.value,
+      answerText: text,
       answerSeconds
     })
+    answeredCount.value += 1
     followUp.value = resAnswer.data?.followUp || null
-
-    // 命中追问：先停留在当前题，让用户看到追问，点「继续下一题」后再取下一题
     if (followUp.value) return
-
     await goNext()
   } catch (e) { /* 拦截器已提示 */ } finally {
     submitting.value = false
   }
 }
 
-// 取下一题；没有下一题就结束面试
 const goNext = async () => {
   const resNext = await request.get(`/interviews/${sessionId.value}/next`, {
     params: { currentSeq: curQuestion.value.sequenceNo }
   })
 
   if (resNext.data?.isLast) {
-    // 最后一题答完自动结束，不再二次确认
     await finishInterview()
   } else {
     curQuestion.value = resNext.data.question
-    answerText.value = ''
-    questionStartTime = Date.now()
-    followUp.value = null   // 清空上一题的追问，避免串到下一题
+    resetAnswer()
   }
 }
 
-// 看完追问后手动进入下一题
 const continueNext = async () => {
   if (submitting.value) return
   submitting.value = true
@@ -152,36 +237,30 @@ const continueNext = async () => {
   }
 }
 
-// 手动点"结束面试"：二次确认
 const handleFinishClick = async () => {
+  const tip = answeredCount.value < totalQuestions.value
+    ? `当前已答 ${answeredCount.value}/${totalQuestions.value} 题，提前结束会让总分偏高或不准确，确定结束吗？`
+    : '确定结束本次面试吗？结束后将生成评测报告。'
   try {
-    await ElMessageBox.confirm('确定结束本次面试吗？结束后将生成评测报告。', '提示', {
-      type: 'warning'
-    })
+    await ElMessageBox.confirm(tip, '提示', { type: 'warning' })
   } catch (e) {
-    return // 点取消，不结束
+    return
   }
   await finishInterview()
 }
 
-// api.md #14 POST /interviews/{sid}/finish
 const finishInterview = async () => {
   generating.value = true
   let tip = null
   try {
     tip = ElMessage({ message: '正在生成评测报告…', type: 'info', duration: 0 })
-
     const res = await request.post(`/interviews/${sessionId.value}/finish`, { abort: false })
-
-    // finish 返回 { sessionId, status, totalScore, reportId }。
-    // 报告接口是按 sessionId 查询的（/interviews/{sessionId}/report），所以用 sessionId 跳转。
     const sid = res.data?.sessionId || sessionId.value
-
     if (tip) tip.close()
     router.push({ name: 'Report', params: { sessionId: sid } })
   } catch (e) {
     if (tip) tip.close()
-    // 拦截器已提示
+    /* 拦截器已提示 */
   } finally {
     generating.value = false
   }
@@ -192,12 +271,18 @@ onMounted(loadDir)
 
 <style scoped>
 .interview-page { padding: 20px; }
+.start-bar { display: flex; align-items: center; flex-wrap: wrap; }
 .q-block { margin-top: 20px; padding: 20px; background: #fff; border-radius: 8px; }
 .round-hint { margin-bottom: 12px; color: #64748b; font-size: 14px; }
+.type-hint { margin-left: 16px; color: #e67722; }
 .progress-line { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .remain { white-space: nowrap; color: #64748b; font-size: 14px; }
 .follow-block { margin: 12px 0; }
 .word-count { margin-top: 6px; text-align: right; color: #94a3b8; font-size: 12px; }
+.choice-box { margin: 12px 0 4px; }
+.choice-group { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.choice-item { margin-right: 0; }
+.choice-tip { color: #94a3b8; font-size: 12px; }
 .generating { margin-left: 12px; color: #f97316; font-size: 13px; }
 h3 { font-size: 16px; color: #1e293b; }
 </style>

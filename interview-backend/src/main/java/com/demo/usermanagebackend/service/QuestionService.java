@@ -2,6 +2,8 @@ package com.demo.usermanagebackend.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.demo.usermanagebackend.common.PageResult;
+import com.demo.usermanagebackend.common.QuestionType;
+import com.demo.usermanagebackend.common.QuestionValidator;
 import com.demo.usermanagebackend.dto.QuestionVO;
 import com.demo.usermanagebackend.mapper.QuestionMapper;
 import com.demo.usermanagebackend.model.Question;
@@ -67,6 +69,39 @@ public class QuestionService {
         }
         if (question.getContent() != null) {
             question.setContent(question.getContent().trim());
+        }
+
+        String type = QuestionType.normalize(question.getQuestionType());
+        question.setQuestionType(type);
+
+        if (QuestionType.isObjective(type)) {
+            if (QuestionType.TRUE_FALSE.equals(type)
+                    && (question.getOptions() == null || question.getOptions().isBlank())) {
+                question.setOptions("[\"A. 对\",\"B. 错\"]");
+            }
+            if (question.getOptions() != null) {
+                question.setOptions(question.getOptions().trim());
+            }
+            question.setCorrectAnswer(QuestionValidator.normalizeAnswer(question.getCorrectAnswer()));
+            if (question.getReferenceAnswer() == null) {
+                question.setReferenceAnswer("");
+            }
+        } else {
+            question.setOptions("");
+            question.setCorrectAnswer("");
+            if (question.getReferenceAnswer() == null) {
+                question.setReferenceAnswer("");
+            }
+            if (question.getScorePoints() == null) {
+                question.setScorePoints("");
+            }
+        }
+
+        if (question.getReferenceAnswer() == null) {
+            question.setReferenceAnswer("");
+        }
+        if (question.getScorePoints() == null) {
+            question.setScorePoints("");
         }
     }
 }

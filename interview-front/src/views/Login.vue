@@ -4,13 +4,13 @@
       <h2 class="title">智能模拟面试评测系统</h2>
       <el-form :model="loginForm" label-width="80px">
         <el-form-item label="账号">
-          <el-input v-model="loginForm.username" placeholder="student01 / teacher01" @keyup.enter="handleLogin" />
+          <el-input v-model="loginForm.username" placeholder="请输入账号" @keyup.enter="handleLogin" />
         </el-form-item>
         <el-form-item label="密码">
           <el-input
             v-model="loginForm.password"
             type="password"
-            placeholder="123456"
+            placeholder="请输入密码"
             show-password
             @keyup.enter="handleLogin"
           />
@@ -19,7 +19,6 @@
           <el-button type="primary" class="login-btn" :loading="loading" @click="handleLogin">登录</el-button>
         </el-form-item>
       </el-form>
-      <p class="tip">教师：teacher01 / 123456　学生：student01 / 123456</p>
     </div>
   </div>
 </template>
@@ -80,11 +79,5 @@ const handleLogin = async () => {
   width: 100%;
   background-color: #e67722;
   border-color: #e67722;
-}
-.tip {
-  margin-top: 16px;
-  text-align: center;
-  color: #94a3b8;
-  font-size: 13px;
 }
 </style>
