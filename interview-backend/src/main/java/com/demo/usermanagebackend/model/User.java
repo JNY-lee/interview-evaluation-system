@@ -33,7 +33,7 @@ public class User {
     @Schema(description = "密码", example = "123456")
     private String password;
 
-    @Schema(description = "姓名", example = "林小舟")
+    @Schema(description = "姓名", example = "张小明")
     private String realName;
 
     @Schema(description = "角色：1 教师/管理员，2 学生", example = "2")
@@ -42,7 +42,7 @@ public class User {
     @Schema(description = "状态：1 在读/正常，0 已毕业/停用", example = "1")
     private Integer status;
 
-    @Schema(description = "班级", example = "26演示软件1班")
+    @Schema(description = "班级", example = "25软件技术3班")
     private String className;
 
     @TableField(fill = FieldFill.INSERT)

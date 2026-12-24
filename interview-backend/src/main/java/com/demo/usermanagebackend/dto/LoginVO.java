@@ -7,7 +7,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 登录返回：与 docs/api.md 第 1 条一致，另外补上 className（前端首页要显示班级）
- * {"token":"xxx","userId":3,"username":"student01","realName":"林小舟","role":2,"className":"26演示软件1班"}
+ * {"token":"xxx","userId":3,"username":"student01","realName":"张小明","role":2,"className":"25软件技术3班"}
  */
 @Data
 @NoArgsConstructor

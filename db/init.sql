@@ -164,13 +164,13 @@ CREATE TABLE question_import_log (
 -- ============================================================
 
 INSERT INTO sys_user (username, password, real_name, role, class_name) VALUES
-('teacher01', '123456', '顾老师', 1, NULL),
-('teacher02', '123456', '陆老师', 1, NULL),
-('student01', '123456', '林小舟', 2, '26演示软件1班'),
-('student02', '123456', '许清岚', 2, '26演示软件1班'),
-('student03', '123456', '赵启航', 2, '26演示软件1班'),
-('student04', '123456', '何雨桐', 2, '26演示软件2班'),
-('student05', '123456', '沈亦辰', 2, '26演示软件2班');
+('teacher01', '123456', '李老师', 1, NULL),
+('teacher02', '123456', '王老师', 1, NULL),
+('student01', '123456', '张小明', 2, '25软件技术3班'),
+('student02', '123456', '李晓红', 2, '25软件技术3班'),
+('student03', '123456', '王大力', 2, '25软件技术3班'),
+('student04', '123456', '赵小雨', 2, '25软件技术4班'),
+('student05', '123456', '陈思远', 2, '25软件技术4班');
 
 INSERT INTO job_direction (name, description, round_count) VALUES
 ('Java 后端开发', '面向初级 Java 后端岗位，考察基础、框架与工程能力', 2),

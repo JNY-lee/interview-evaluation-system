@@ -19,6 +19,6 @@ public class StudentCreateRequest {
     @Schema(description = "姓名", example = "周小北")
     private String realName;
 
-    @Schema(description = "班级", example = "26演示软件2班")
+    @Schema(description = "班级", example = "25软件技术4班")
     private String className;
 }

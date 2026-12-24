@@ -75,7 +75,7 @@ const DIMENSIONS = ['专业知识', '逻辑思维', '语言表达', '岗位匹�
 
 const filters = ref({ className: '', directionId: null })
 const directionList = ref([])
-const classList = ref(['26演示软件1班', '26演示软件2班'])
+const classList = ref(['25软件技术3班', '25软件技术4班'])
 const stat = ref({})
 const radarRef = ref(null)
 const barRef = ref(null)

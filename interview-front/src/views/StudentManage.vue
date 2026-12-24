@@ -81,7 +81,7 @@
         <el-input v-model="createForm.realName" maxlength="50" />
       </el-form-item>
       <el-form-item label="班级">
-        <el-input v-model="createForm.className" maxlength="50" placeholder="例如：26演示软件2班" />
+        <el-input v-model="createForm.className" maxlength="50" placeholder="例如：25软件技术4班" />
       </el-form-item>
     </el-form>
     <template #footer>

@@ -59,7 +59,7 @@ public class StatsController {
     }
 
     /**
-     * GET /api/stats/class?className=26演示软件1班&directionId=1（教师）
+     * GET /api/stats/class?className=25软件技术3班&directionId=1（教师）
      */
     @Operation(summary = "班级统计", description = "学生人数、平均分、维度均分与分数分布，仅教师可访问")
     @GetMapping("/class")
